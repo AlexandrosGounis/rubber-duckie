@@ -1,0 +1,113 @@
+.dir-picker {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.dir-picker-root {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  -electron-corner-smoothing: 60%;
+  color: var(--theme-text-tertiary);
+  font-family: Monaco, Menlo, monospace;
+  font-size: 12px;
+  white-space: nowrap;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dir-picker-shell {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  -electron-corner-smoothing: 60%;
+  transition: border-color 0.15s ease;
+}
+
+.dir-picker-shell:focus-within {
+  border-color: var(--theme-border-focus);
+}
+
+.dir-picker-shell.is-new:focus-within {
+  border-color: rgba(30, 136, 229, 0.5);
+}
+
+.dir-picker-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  background: none;
+  border: none;
+  outline: none;
+  color: var(--theme-text-primary);
+  font-size: 13px;
+}
+
+.dir-picker-input::placeholder {
+  color: var(--theme-text-tertiary);
+}
+
+.dir-picker-badge {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: #1e88e5;
+  background: rgba(30, 136, 229, 0.12);
+  border: 1px solid rgba(30, 136, 229, 0.3);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.dir-picker-suggestions {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 6;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: rgba(28, 28, 30, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  -electron-corner-smoothing: 60%;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.dir-picker-suggestion {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  -electron-corner-smoothing: 60%;
+  color: var(--theme-text-secondary);
+  font-size: 12.5px;
+  font-family: Monaco, Menlo, monospace;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dir-picker-suggestion.active {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--theme-text-primary);
+}

@@ -1,0 +1,7 @@
+{
+  "name": "glass-sidebar",
+  "version": "1.0.0",
+  "private": true,
+  "main": "build/Release/glass_sidebar.node",
+  "gypfile": true
+}

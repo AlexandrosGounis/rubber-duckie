@@ -1,0 +1,302 @@
+.tl-sidebar {
+  width: 300px;
+  min-width: 300px;
+  background: rgba(20, 20, 22, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 20px;
+  -electron-corner-smoothing: 60%;
+  display: flex;
+  flex-direction: column;
+  margin: 8px 0 8px 8px;
+  -webkit-app-region: no-drag;
+  overflow: hidden;
+  position: relative;
+  /* Stays above .chat-overlay (z 90) so the sidebar remains visible/usable
+     when the chat is open. .detail-overlay and .settings-overlay (z 200) still
+     cover it. */
+  z-index: 105;
+}
+
+.tl-header-buttons {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 6px;
+  z-index: 3;
+  -webkit-app-region: no-drag;
+}
+
+.tl-jump-now-text {
+  background: transparent;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 10px;
+  color: var(--theme-text-tertiary);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 100%;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition:
+    background 0s ease,
+    color 0s ease;
+}
+
+.tl-jump-now-text:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--theme-text-primary);
+}
+
+.tl-track {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  position: relative;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.1) 0px, black 72px);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.1) 0px, 60px, black 72px);
+}
+
+.tl-track::-webkit-scrollbar {
+  display: none;
+}
+
+.tl-day-section {
+  position: relative;
+  padding: 0;
+}
+
+.tl-day-section-label {
+  position: absolute;
+  top: 8px;
+  left: 42px;
+  right: 12px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.tl-day-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--theme-text-tertiary);
+}
+
+.tl-day-label.today {
+  color: var(--theme-primary);
+}
+
+.tl-line-past {
+  position: absolute;
+  left: 24px;
+  width: 2px;
+  background: var(--theme-primary);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.tl-now-gradient {
+  position: absolute;
+  left: 24px;
+  right: 0px;
+  border-radius: 0;
+  background: linear-gradient(180deg, rgba(255, 209, 49, 0) 55%, rgba(255, 209, 49, 0.1));
+  pointer-events: none;
+  z-index: 0;
+}
+
+.tl-now-time {
+  position: absolute;
+  bottom: 8px;
+  right: 14px;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 209, 49);
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.tl-line-future {
+  position: absolute;
+  left: 24px;
+  width: 0;
+  border-left: 2px dashed rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.tl-node {
+  position: relative;
+  padding: 0 0 0 40px;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.tl-dot {
+  position: absolute;
+  left: 19px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  z-index: 1;
+  box-sizing: border-box;
+}
+
+.tl-dot.past {
+  background: var(--theme-primary);
+}
+
+.tl-dot.future {
+  background: rgb(26, 26, 26);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+}
+
+.tl-dot.running {
+  background: #f0c94d;
+  border: none;
+  box-shadow: 0 0 0 4px rgba(240, 201, 77, 0.25);
+  animation: tl-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes tl-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px rgba(240, 201, 77, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(240, 201, 77, 0.05);
+  }
+}
+
+.tl-node-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border-radius: 16px;
+  -electron-corner-smoothing: 140%;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background 0s ease;
+  box-sizing: border-box;
+  z-index: 2;
+}
+
+.tl-node.past .tl-node-card {
+  background: rgba(255, 209, 49, 0.1);
+}
+
+.tl-node:hover .tl-node-card {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.tl-node.past:hover .tl-node-card,
+.tl-node.past.selected .tl-node-card {
+  background: rgba(255, 209, 49, 0.1);
+}
+
+.tl-node.selected .tl-node-card {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.tl-node-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tl-node-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--theme-text-primary);
+  white-space: nowrap;
+  line-height: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-node-desc {
+  font-size: 11px;
+  color: var(--theme-text-tertiary);
+  white-space: nowrap;
+  line-height: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-node-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  align-self: flex-start;
+  flex-shrink: 0;
+}
+
+.tl-node-time {
+  font-size: 11px;
+  color: var(--theme-text-tertiary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tl-node.past .tl-node-time {
+  color: #fdd130;
+}
+
+/* Small "NEW" pill stacked under tl-node-time. Green matches the sidebar
+   and feed pills so the visual language is consistent across the app. */
+.tl-pill-new {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(76, 175, 80, 0.18);
+  color: #81c784;
+  line-height: 1.3;
+}
+
+.tl-pill-running {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(240, 201, 77, 0.18);
+  color: #f0c94d;
+  line-height: 1.3;
+}
+
+.tl-pill-running-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #f0c94d;
+  animation: tl-pulse-dot 1.2s ease-in-out infinite;
+}
+
+@keyframes tl-pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}

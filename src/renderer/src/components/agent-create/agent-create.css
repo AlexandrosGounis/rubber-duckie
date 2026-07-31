@@ -1,0 +1,418 @@
+/* ── Editable title input ── */
+.create-title-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  width: 100%;
+}
+
+.create-title-input::placeholder {
+  color: var(--theme-text-tertiary);
+}
+
+/* ── Editable When / Then textareas ── */
+.create-textarea {
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  font-family: inherit;
+  min-height: 60px;
+  padding: 0;
+}
+
+.create-textarea::placeholder {
+  color: var(--theme-text-tertiary);
+}
+
+/* ── Yellow Create Task button ── */
+.action-create {
+  background: #f0c94d;
+  color: #1a1a1a;
+}
+
+/* ── "optional" tag on step titles ── */
+.detail-step-optional {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--theme-text-tertiary);
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
+  padding: 2px 8px;
+  margin-left: 6px;
+  vertical-align: 2px;
+}
+
+/* ── Issue picker ───────────────────────────────────────────── */
+.issue-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.issue-picker-toolbar {
+  display: flex;
+  gap: 8px;
+}
+
+.issue-search-input {
+  flex: 1;
+  height: 34px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  -electron-corner-smoothing: 140%;
+  color: var(--theme-text-primary);
+  font-size: 13px;
+  outline: none;
+}
+
+.issue-search-input:focus {
+  border-color: rgba(255, 209, 49, 0.4);
+}
+
+.issue-refresh-btn {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: none;
+  border-radius: 12px;
+  -electron-corner-smoothing: 140%;
+  color: var(--theme-text-secondary);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.issue-refresh-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--theme-text-primary);
+}
+
+.issue-picker-status {
+  font-size: 12.5px;
+  color: var(--theme-text-tertiary);
+  padding: 10px 4px;
+}
+
+.issue-picker-error {
+  color: #ef9a9a;
+}
+
+/* Provider filter tabs (only when >1 tool is connected) */
+.issue-provider-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.issue-provider-tab {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 11px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  color: var(--theme-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.issue-provider-tab:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--theme-text-primary);
+}
+
+.issue-provider-tab.selected {
+  background: rgba(240, 201, 77, 0.14);
+  border-color: rgba(240, 201, 77, 0.45);
+  color: #f0c94d;
+}
+
+/* Grouped results: one block per project / board / repo */
+.issue-groups {
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.issue-group-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 4px 4px;
+}
+
+.issue-group-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--theme-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.issue-group-count {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--theme-text-tertiary);
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+/* Reference key (#123, PROJ-42) */
+.issue-key {
+  font-family: 'Monaco', 'Menlo', monospace;
+  font-size: 11px;
+  color: var(--theme-text-tertiary);
+  flex-shrink: 0;
+  margin-right: 6px;
+}
+
+.issue-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.issue-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 7px 10px;
+  background: transparent;
+  border: none;
+  border-radius: 12px;
+  -electron-corner-smoothing: 140%;
+  cursor: pointer;
+  text-align: left;
+}
+
+.issue-row:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.issue-row-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.issue-row-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--theme-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.issue-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.issue-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(240, 201, 77, 0.12);
+  color: #f0c94d;
+  white-space: nowrap;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.issue-due {
+  font-size: 11px;
+  color: var(--theme-text-tertiary);
+  white-space: nowrap;
+}
+
+/* Empty state — nothing connected yet */
+.issue-picker-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  -electron-corner-smoothing: 140%;
+}
+
+.issue-picker-empty-icons {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.issue-picker-empty-text {
+  flex: 1;
+  font-size: 12.5px;
+  color: var(--theme-text-tertiary);
+}
+
+.issue-picker-empty-btn {
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 12px;
+  background: rgba(255, 209, 49, 0.15);
+  color: #ffd131;
+  border: none;
+  border-radius: 10px;
+  -electron-corner-smoothing: 140%;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.issue-picker-empty-btn:hover {
+  background: rgba(255, 209, 49, 0.25);
+}
+
+/* Linked-task card */
+.issue-linked-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: linear-gradient(to bottom left, rgba(240, 106, 106, 0.1), rgba(40, 40, 40, 0.05));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  -electron-corner-smoothing: 140%;
+}
+
+.issue-linked-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.issue-linked-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.issue-linked-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--theme-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.issue-linked-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.issue-link-out {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 11.5px;
+  color: var(--theme-primary);
+  cursor: pointer;
+}
+
+.issue-link-out:hover {
+  text-decoration: underline;
+}
+
+.issue-unlink-btn {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: none;
+  border-radius: 50%;
+  color: var(--theme-text-tertiary);
+  cursor: pointer;
+}
+
+.issue-unlink-btn:hover {
+  background: rgba(244, 67, 54, 0.15);
+  color: #ef9a9a;
+}
+
+/* ── Workflow chips ─────────────────────────────────────────── */
+.workflow-chips {
+  margin-top: 12px;
+}
+
+.workflow-chips-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--theme-text-tertiary);
+  margin-bottom: 8px;
+}
+
+.workflow-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.workflow-chip {
+  height: 28px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  color: var(--theme-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.workflow-chip:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--theme-text-primary);
+}
+
+.workflow-chip.selected {
+  background: rgba(240, 201, 77, 0.14);
+  border-color: rgba(240, 201, 77, 0.45);
+  color: #f0c94d;
+}
+
+.workflow-chip.selected::before {
+  content: '✓';
+  font-size: 11px;
+}

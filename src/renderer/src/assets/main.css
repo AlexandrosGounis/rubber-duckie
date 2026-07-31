@@ -1,0 +1,1101 @@
+@import './base.css';
+
+body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: transparent;
+  -webkit-app-region: drag;
+}
+
+#root {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+
+button,
+input,
+textarea,
+select,
+a,
+.message-bubble,
+.message-content,
+.ui-block,
+.block-renderer,
+.onboarding-card,
+.ask-user-card,
+.bootstrap-container,
+.messages-area,
+.sidebar-list,
+.agent-detail,
+.result-detail,
+.controls-wrapper,
+.feed-scroll,
+.feed-container,
+.feed-input-area {
+  -webkit-app-region: no-drag;
+}
+
+.app-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  -webkit-app-region: drag;
+}
+
+.app-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  /* Drag baseline. The two explicit drag regions below rely on this.
+     The card-leak side effect (drag from inside modal cards) is blocked
+     by explicit -webkit-app-region: no-drag on .detail-card and
+     .settings-card. */
+  -webkit-app-region: drag;
+}
+
+.main-content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  background: transparent;
+}
+
+/* ── Sidebar-area window drag regions ───────────────────────────
+   After extensive testing we confirmed that drag region collection only
+   works reliably over the sidebar area in this Electron/Chromium build.
+   The feed area (over .main-content) could not be made draggable.
+
+   Invisibility trick: Chromium's paint optimizer aggressively skips
+   near-transparent `background-color` rules — that's why
+   `rgba(..., 0.08)` failed to register as a drag region. But it does
+   NOT skip `background-image`, even if the image itself is a 1×1
+   fully transparent PNG. The image forces a paint operation while
+   contributing no visible pixels. Combined with a fully transparent
+   background-color, this gives us a drag region that is:
+     1. Painted enough for Chromium's -webkit-app-region collector
+     2. Visually 100% invisible (no alpha stacking on the sidebar) */
+
+/* Outer drag strip: sibling of .tl-sidebar at .app-body level. Covers
+   the strip between the traffic lights cluster (ends ~x=78) and the
+   sidebar's top-right button cluster (starts ~x=194). */
+.drag-top-sidebar {
+  position: absolute;
+  top: 8px;
+  left: 80px;
+  width: 110px;
+  height: 42px;
+  background-color: transparent;
+  background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVQYV2NgAAIAAAUAAarVyFEAAAAASUVORK5CYII=');
+  -webkit-app-region: drag;
+  pointer-events: auto;
+  z-index: 150;
+}
+
+/* Inner drag strip: rendered INSIDE .tl-sidebar, covers the sidebar's
+   top-left area. */
+.drag-sidebar-inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 180px;
+  height: 42px;
+  background-color: transparent;
+  background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVQYV2NgAAIAAAUAAarVyFEAAAAASUVORK5CYII=');
+  -webkit-app-region: drag;
+  pointer-events: auto;
+  z-index: 1;
+}
+
+/* ── Top-bar refractive action buttons ──────────────────────────
+   Glassy pill buttons rendered inside .app-body via refractive.div.
+   The HOC overrides border-radius and backdrop-filter — no CSS
+   border, the bezel + specular highlight from refractive defines
+   the edge. */
+.app-action-btn {
+  position: absolute;
+  top: 8px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--theme-text-primary);
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  z-index: 80;
+  -webkit-app-region: no-drag;
+  user-select: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+}
+
+.app-action-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.app-action-btn--right {
+  right: 8px;
+}
+
+/* Anchored just to the right of .tl-sidebar (margin-left 8 + width 300 + 8 gap). */
+.app-action-btn--left {
+  left: 316px;
+}
+
+.app-action-btn-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── GlassDiv gradient-border utility ─────────────────────────── */
+.glass-div {
+  position: relative;
+}
+
+/* When glass-div is combined with app-action-btn, restore absolute
+   positioning (compound selector has higher specificity than either
+   single-class rule, so order doesn't matter). */
+.glass-div.app-action-btn {
+  position: absolute;
+}
+
+.glass-div:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.glass-div::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    to bottom left,
+    rgba(255, 255, 255, 0.3),
+    rgba(255, 255, 255, 0.05),
+    rgba(255, 255, 255, 0.2)
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Chat scroll area */
+.chat-scroll-area {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 0 120px 0;
+}
+
+.chat-scroll-area::-webkit-scrollbar {
+  width: 6px;
+}
+
+.chat-scroll-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.chat-scroll-area::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+
+/* ── Chat backdrop overlay (full-width, sits behind sidebar) ───── */
+/* IMPORTANT: Do NOT put `backdrop-filter` on this element. On macOS with
+   `transparent: true` BrowserWindow, backdrop-filter promotes the element
+   to its own compositor layer, and Electron's drag-region collection cannot
+   emit `-webkit-app-region: drag` from (or above) that layer to the NSWindow.
+   Result: native window dragging silently breaks — not just on this overlay,
+   but also on any fixed drag regions painted above it (e.g. .window-drag-region).
+   The only working reference is `.settings-overlay`, which has no backdrop-filter. */
+.chat-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(20, 20, 20, 0.7);
+  z-index: 108;
+  -webkit-app-region: drag;
+}
+
+/* ── Chat card — bottom-anchored expanding card ───────────────── */
+.chat-card {
+  position: absolute;
+  bottom: 16px;
+  left: 316px;
+  right: 16px;
+  max-width: 748px;
+  min-height: 64px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  z-index: 110;
+  -webkit-app-region: no-drag;
+  pointer-events: none;
+  border: 1px solid transparent;
+  border-radius: 36px;
+  -electron-corner-smoothing: 60%;
+  transition:
+    bottom 0.4s cubic-bezier(0.65, 0, 0.35, 1),
+    background 0.3s cubic-bezier(0.65, 0, 0.35, 1),
+    border-color 0.3s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.chat-card > * {
+  pointer-events: auto;
+}
+
+.chat-card.open {
+  bottom: 36px;
+  background: rgba(20, 20, 22, 0.92);
+  border-color: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(40px);
+  pointer-events: auto;
+  box-shadow:
+    0 24px 80px rgba(0, 0, 0, 0.5),
+    0 0 0 0.5px rgba(255, 255, 255, 0.06);
+}
+
+.chat-card-upper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 0;
+  transition: max-height 0.45s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.chat-card.open .chat-card-upper {
+  max-height: 400px;
+}
+
+.chat-card .feed-input-area {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  padding: 4px 8px 8px;
+}
+
+.chat-card .feed-input-bar {
+  max-width: none;
+}
+
+.chat-card.open .feed-input-bar {
+  background: rgba(62, 62, 62, 0.35);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.chat-card.open .feed-input-area {
+  padding: 6px 10px 10px;
+}
+
+.chat-card.open .feed-input-bar {
+  padding: 10px 10px 10px 16px;
+}
+
+.chat-card-header {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 12px 0;
+}
+
+.chat-card-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--theme-text-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.chat-card-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  margin: 0 16px 10px 16px;
+  border-radius: 30px;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, transparent 0px, black 72px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 70px);
+}
+
+.chat-card-body::-webkit-scrollbar {
+  display: none;
+}
+
+.chat-card-body .chat-messages {
+  padding: 52px 0 76px 0;
+}
+
+.chat-card-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 96px 0 128px 0;
+  font-size: 14px;
+  color: var(--theme-text-tertiary);
+  font-weight: 500;
+}
+
+/* ── Detail card overlay (full-screen modal) ───────────────────── */
+/* No backdrop-filter here — see note on .chat-overlay above. */
+.detail-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(20, 20, 20, 0.7);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-app-region: drag;
+}
+
+.detail-card {
+  position: relative;
+  width: 600px;
+  max-width: calc(100% - 48px);
+  max-height: calc(100% - 48px);
+  background: rgba(28, 28, 30, 0.98);
+  backdrop-filter: blur(40px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 32px;
+  -electron-corner-smoothing: 160%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow:
+    0 24px 80px rgba(0, 0, 0, 0.5),
+    0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  -webkit-app-region: no-drag;
+}
+
+/* Header — invisible drag region */
+.drag-header {
+  display: none;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  min-width: 100px;
+  -webkit-app-region: drag;
+}
+
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  -webkit-app-region: drag;
+}
+
+.header-brand-text {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--theme-text-primary);
+  letter-spacing: 0.3px;
+  -webkit-app-region: drag;
+}
+
+.header-brand-logo {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-app-region: drag;
+}
+
+.header-brand-logo svg {
+  width: 100%;
+  height: 100%;
+  -webkit-app-region: drag;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 100px;
+  justify-content: flex-end;
+  -webkit-app-region: drag;
+}
+
+.header-user-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  -webkit-app-region: no-drag;
+  pointer-events: auto;
+}
+
+.header-email {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.header-logout-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.6);
+  border-radius: 8px;
+  padding: 0 12px;
+  height: 28px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.header-logout-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* Login screen */
+.login-screen {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-app-region: no-drag;
+}
+
+.login-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 48px;
+}
+
+.login-icon {
+  font-size: 48px;
+  color: var(--theme-primary);
+  filter: drop-shadow(0 0 20px var(--theme-onboarding-glow));
+}
+
+.login-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #f8f8f2;
+  margin: 0;
+}
+
+.login-subtitle {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.5);
+  margin: 0 0 12px 0;
+}
+
+.login-button {
+  background: var(--theme-primary);
+  color: var(--theme-text-on-primary);
+  border: none;
+  border-radius: 14px;
+  padding: 0 32px;
+  height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.login-button:hover {
+  background: var(--theme-primary-hover);
+  box-shadow: 0 0 24px var(--theme-onboarding-glow);
+}
+
+.login-spinner {
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--theme-primary-muted);
+  border-top-color: var(--theme-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Scrollable messages area */
+.messages-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 0 120px 0;
+  overflow-y: auto;
+}
+
+/* Scrollbar styling for messages area */
+.messages-area::-webkit-scrollbar {
+  width: 8px;
+}
+
+.messages-area::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 4px;
+}
+
+.messages-area::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}
+
+.messages-area::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* Fixed controls wrapper at bottom */
+.controls-wrapper {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 24px 20px;
+  -webkit-app-region: no-drag;
+  z-index: 100;
+  pointer-events: none;
+  transition: all 0.4s ease;
+}
+
+.controls-wrapper > * {
+  pointer-events: auto;
+}
+
+.controls-wrapper.full {
+  min-height: 90%;
+  justify-content: center;
+}
+
+/* System status banners (gateway + gog stacked) */
+.system-status-stack {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  z-index: 200;
+  pointer-events: none;
+  -webkit-app-region: no-drag;
+}
+
+.status-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+  backdrop-filter: blur(12px);
+  white-space: nowrap;
+  animation: fadeInUp 0.25s ease;
+  max-width: 400px;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.status-banner-starting,
+.status-banner-restarting,
+.status-banner-installing {
+  background: rgba(40, 35, 15, 0.88);
+  border: 1px solid rgba(255, 209, 49, 0.3);
+  color: rgba(255, 220, 100, 0.9);
+}
+
+/* Red — errors */
+.status-banner-error,
+.status-banner-not-installed,
+.status-banner-install-failed,
+.status-banner-brew-missing {
+  background: rgba(40, 15, 15, 0.88);
+  border: 1px solid rgba(255, 80, 80, 0.35);
+  color: rgba(255, 150, 150, 0.95);
+}
+
+.status-banner-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--theme-primary-muted);
+  border-top-color: var(--theme-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.status-banner-icon {
+  font-size: 12px;
+  flex-shrink: 0;
+  margin-top: 0px;
+}
+
+.status-banner-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.status-banner-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-banner-hint {
+  font-size: 10px;
+  opacity: 0.7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 340px;
+  font-family: monospace;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  -webkit-app-region: no-drag;
+}
+
+.action {
+  flex-shrink: 0;
+  padding: 6px;
+}
+
+.action a {
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+  border: 1px solid transparent;
+  text-align: center;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 20px;
+  padding: 0 20px;
+  line-height: 38px;
+  font-size: 14px;
+  border-color: var(--ev-button-alt-border);
+  color: var(--ev-button-alt-text);
+  background-color: var(--ev-button-alt-bg);
+}
+
+.action a:hover {
+  border-color: var(--ev-button-alt-hover-border);
+  color: var(--ev-button-alt-hover-text);
+  background-color: var(--ev-button-alt-hover-bg);
+}
+
+button {
+  background: var(--theme-button-bg);
+  color: var(--theme-button-text);
+  font-weight: 500;
+  line-height: 100%;
+  font-size: 15px;
+  border: none;
+  -electron-corner-smoothing: 60%;
+  border-radius: 14px;
+  height: 42px;
+  padding: 0 24px;
+  font-family: inherit;
+  -webkit-app-region: no-drag;
+  cursor: pointer;
+}
+
+button:hover {
+  filter: brightness(1.1);
+}
+
+@media (max-width: 720px) {
+  .text {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 620px) {
+  .versions {
+    display: none;
+  }
+}
+
+@media (max-width: 350px) {
+  .tip,
+  .actions {
+    display: none;
+  }
+}
+
+/* Logs container styles */
+.logs-container {
+  width: 100%;
+  max-width: 650px;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(10px);
+  border-radius: 12px 12px 0 0;
+  overflow: hidden;
+  -webkit-app-region: no-drag;
+  transition: max-height 0.3s ease;
+}
+
+.logs-container.collapsed {
+  max-height: 46px;
+}
+
+.logs-container.expanded {
+  max-height: 220px;
+}
+
+.logs-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  user-select: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.logs-header:hover {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.logs-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f8f8f2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.logs-status {
+  font-size: 12px;
+  color: #8be9fd;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.logs-content {
+  max-height: 256px;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.log-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 6px;
+  border-left: 3px solid;
+  font-size: 12px;
+  font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
+}
+
+.log-timestamp {
+  color: #6272a4;
+  font-size: 11px;
+  margin-right: 8px;
+}
+
+.log-type {
+  font-weight: 600;
+  margin-right: 8px;
+  display: inline-block;
+  min-width: 100px;
+}
+
+.log-message {
+  color: #f8f8f2;
+  flex: 1;
+}
+
+.log-data {
+  margin-top: 4px;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 4px;
+  color: #50fa7b;
+  font-size: 11px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+/* Scrollbar styling */
+.logs-content::-webkit-scrollbar {
+  width: 8px;
+}
+
+.logs-content::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 4px;
+}
+
+.logs-content::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}
+
+.logs-content::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* Ask User overlay */
+/* No backdrop-filter here — see note on .chat-overlay above. */
+.ask-user-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(30, 30, 30, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 500;
+  -webkit-app-region: drag;
+}
+
+.ask-user-card {
+  background: rgba(30, 30, 30, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 20px;
+  padding: 24px;
+  max-width: 460px;
+  width: 90%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ask-user-question {
+  font-size: 15px;
+  font-weight: 600;
+  color: #f8f8f2;
+  line-height: 1.5;
+}
+
+.ask-user-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ask-user-option-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #f8f8f2;
+  border-radius: 10px;
+  padding: 8px 16px;
+  font-size: 13px;
+  height: auto;
+  cursor: pointer;
+  transition: all 0s ease;
+}
+
+.ask-user-option-btn:hover {
+  background: var(--theme-primary-muted);
+  border-color: var(--theme-primary);
+}
+
+.ask-user-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.ask-user-input {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  padding: 10px 14px;
+  color: #f8f8f2;
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+}
+
+.ask-user-input:focus {
+  border-color: var(--theme-primary);
+}
+
+.ask-user-send-btn {
+  background: var(--theme-primary);
+  color: var(--theme-text-on-primary);
+  border: none;
+  border-radius: 10px;
+  padding: 0 20px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  height: 40px;
+}
+
+.ask-user-send-btn:hover {
+  filter: brightness(1.15);
+}
+
+/* Gateway status indicator */
+.gateway-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 10px;
+  -webkit-app-region: no-drag;
+  background: rgba(255, 255, 255, 0.06);
+  transition: opacity 0.5s ease;
+}
+
+.gateway-indicator.fade-out {
+  animation: fadeOutDelay 3.5s ease forwards;
+}
+
+@keyframes fadeOutDelay {
+  0%,
+  85% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.gateway-indicator-hover-zone {
+  display: flex;
+  align-items: center;
+  padding: 3px 8px;
+  -webkit-app-region: no-drag;
+  cursor: default;
+}
+
+.gateway-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.gateway-dot.green {
+  background: #50fa7b;
+  box-shadow: 0 0 6px rgba(80, 250, 123, 0.5);
+}
+
+.gateway-dot.yellow {
+  background: #f1fa8c;
+  box-shadow: 0 0 6px rgba(241, 250, 140, 0.5);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.gateway-dot.red {
+  background: #ff5555;
+  box-shadow: 0 0 6px rgba(255, 85, 85, 0.5);
+}
+
+.gateway-indicator-label {
+  color: rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
+}
+
+.gateway-restart-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.8);
+  border-radius: 6px;
+  padding: 0 8px;
+  height: 20px;
+  font-size: 10px;
+  cursor: pointer;
+  margin-left: 4px;
+  transition: all 0s ease;
+}
+
+.gateway-restart-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+/* Settings gear button */
+.header-gear-btn {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.35);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+  height: auto;
+  -webkit-app-region: no-drag;
+  transition: color 0s ease;
+}
+
+.header-gear-btn:hover {
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.06);
+}

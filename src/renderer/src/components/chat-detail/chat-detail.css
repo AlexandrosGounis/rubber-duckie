@@ -1,0 +1,472 @@
+.chat-detail {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+/* The chat card wants room for a conversation — wider and pinned to full
+   available height so the input bar stays put as messages stream in. */
+.detail-card.detail-card--chat {
+  width: 700px;
+  height: calc(100% - 48px);
+}
+
+/* ── Header ── */
+.chat-detail-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  flex-shrink: 0;
+}
+
+.chat-detail-back,
+.chat-detail-dismiss {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--theme-text-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  -webkit-app-region: no-drag;
+}
+
+.chat-detail-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.chat-detail-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--theme-text-primary);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-detail-session {
+  font-size: 11px;
+  font-family: Monaco, Menlo, monospace;
+  color: var(--theme-text-tertiary);
+}
+
+.chat-detail-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.chat-detail-terminal-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  height: 32px;
+  border-radius: 12px;
+  -electron-corner-smoothing: 140%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: var(--theme-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.chat-detail-terminal-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.chat-detail-terminal-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ── Messages ── */
+.chat-detail-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 18px;
+}
+
+.chat-detail-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.chat-detail-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+}
+
+.chat-detail-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 0;
+}
+
+.chat-detail-empty {
+  text-align: center;
+  padding: 48px 0;
+  font-size: 15px;
+  color: var(--theme-text-tertiary);
+  font-style: italic;
+}
+
+.chat-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.chat-msg {
+  display: flex;
+}
+
+.chat-msg-user {
+  justify-content: flex-end;
+}
+
+.chat-msg-assistant {
+  justify-content: flex-start;
+}
+
+.chat-bubble {
+  border-radius: 18px;
+  -electron-corner-smoothing: 60%;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.chat-bubble-user {
+  max-width: 78%;
+  padding: 10px 14px;
+  background: var(--theme-bubble-user-bg);
+  border: 1px solid var(--theme-bubble-user-border);
+  color: var(--theme-bubble-user-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Claude's side is not a bubble at all — the text just sits on the card. */
+.chat-bubble-assistant {
+  max-width: 94%;
+  min-width: 0;
+  padding: 2px 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  color: var(--theme-bubble-assistant-text);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The markdown renderer carries the report view's card chrome (dark
+   background, border, capped scroll height) — strip all of it here so the
+   prose flows naturally in the conversation. */
+.chat-bubble-assistant .markdown-report {
+  font-size: 15px;
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  max-height: none;
+  overflow-y: visible;
+}
+
+.chat-bubble-assistant .markdown-report > :first-child {
+  margin-top: 0;
+}
+
+.chat-bubble-assistant .markdown-report > :last-child {
+  margin-bottom: 0;
+}
+
+/* One line of tool activity — quiet, mono, scannable. */
+.chat-tool-chip {
+  align-self: flex-start;
+  font-family: Monaco, Menlo, monospace;
+  font-size: 12px;
+  color: var(--theme-text-tertiary);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  padding: 3px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* ── Claude's questions (AskUserQuestion) ── */
+.chat-question {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px;
+  background: rgba(255, 209, 49, 0.05);
+  border: 1px solid rgba(255, 209, 49, 0.22);
+  border-radius: 16px;
+  -electron-corner-smoothing: 60%;
+}
+
+.chat-question-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-question-header {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--theme-primary);
+}
+
+.chat-question-text {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--theme-text-primary);
+  margin: 0;
+}
+
+.chat-question-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chat-question-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  -electron-corner-smoothing: 60%;
+  color: var(--theme-text-primary);
+  font-size: 15px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.chat-question-option:hover:not(:disabled) {
+  border-color: rgba(255, 209, 49, 0.5);
+  background: rgba(255, 209, 49, 0.08);
+}
+
+.chat-question-option.selected {
+  border-color: var(--theme-primary);
+  background: rgba(255, 209, 49, 0.12);
+}
+
+.chat-question-option:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.chat-question-option-label {
+  font-weight: 600;
+}
+
+.chat-question-option-desc {
+  font-size: 13px;
+  color: var(--theme-text-tertiary);
+  line-height: 1.4;
+}
+
+.chat-question-send {
+  align-self: flex-end;
+  padding: 0 16px;
+  height: 32px;
+  border-radius: 12px;
+  -electron-corner-smoothing: 140%;
+  background: var(--theme-primary, #ffd131);
+  color: #1a1a1a;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+}
+
+.chat-question-send:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.chat-question-send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.chat-turn-error {
+  font-size: 13px;
+  color: var(--theme-error-text);
+  background: var(--theme-error-bg);
+  border: 1px solid var(--theme-error-border);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+/* Typing indicator — three pulsing dots. */
+.chat-typing {
+  display: flex;
+  gap: 4px;
+  padding: 6px 2px;
+}
+
+.chat-typing span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--theme-text-tertiary);
+  animation: chat-typing-pulse 1.2s ease-in-out infinite;
+}
+
+.chat-typing span:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.chat-typing span:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+@keyframes chat-typing-pulse {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+/* ── Input bar ── */
+.chat-detail-input-bar {
+  position: relative;
+  flex-shrink: 0;
+  padding: 12px 18px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ── Follow-up pills — float just above the input bar.
+   The strip runs edge-to-edge with its own inner padding, so pills can
+   scroll horizontally all the way to either edge. ── */
+.chat-followups {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 0 18px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chat-followups::-webkit-scrollbar {
+  display: none;
+}
+
+.chat-followup-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 360px;
+  padding: 7px 14px;
+  background: rgba(28, 28, 30, 0.92);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 209, 49, 0.3);
+  border-radius: 999px;
+  color: var(--theme-text-primary);
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  transition: all 0.15s ease;
+}
+
+.chat-followup-pill:hover:not(:disabled) {
+  border-color: var(--theme-primary);
+  background: rgba(255, 209, 49, 0.12);
+}
+
+.chat-followup-pill:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.chat-followup-arrow {
+  color: var(--theme-primary);
+  flex-shrink: 0;
+}
+
+.chat-followup-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-detail-send-error {
+  font-size: 13px;
+  color: var(--theme-error-text);
+}
+
+.chat-detail-input-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.chat-detail-send {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--theme-primary, #ffd131);
+  color: #1a1a1a;
+  font-size: 14px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition:
+    filter 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.chat-detail-send:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.chat-detail-send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
