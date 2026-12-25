@@ -79,8 +79,21 @@ static NSString *axCopyString(AXUIElementRef el, CFStringRef attr) {
   return out;
 }
 
+// Non-zero while a caller asked for full text (captureUI's 3rd argument):
+// overrides every per-attribute cap so long labels can be read in full.
+static NSUInteger gMaxText = 0;
+
+// Set while a caller searches a whole document (captureUI's 4th argument):
+// keeps labelled elements that are scrolled out of view, marked "off".
+static BOOL gOffscreen = NO;
+
+// Set while scrollToElement looks for one element of an earlier capture.
+static NSString *gRevealKey = nil;
+static BOOL gRevealed = NO;
+
 static NSString *trimmed(NSString *s, NSUInteger maxLen) {
   if (!s) return nil;
+  if (gMaxText) maxLen = gMaxText;
   NSString *flat = [[s componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
       componentsJoinedByString:@" "];
   flat = [flat stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
@@ -119,6 +132,11 @@ typedef struct {
   int visitCap;
 } WalkBudget;
 
+// Background document windows of the app being walked. Their contents are
+// not on top, and a second browser window would otherwise fill the element
+// budget with a page the user isn't looking at.
+static CFMutableArrayRef gSkipWindows = NULL;
+
 // Recursive walk: appends interactable / labelled elements (with geometry) to
 // `out`. Bounded by element cap, depth, and a shared node-visit ceiling.
 // `seen` dedupes elements reached via more than one path (e.g. AXChildren and
@@ -131,8 +149,10 @@ static void walkAX(AXUIElementRef el, NSMutableArray *out, NSMutableSet *seen, i
                    int maxDepth, int maxElements, WalkBudget *budget, CGRect screen,
                    NSMutableArray *deferWebAreas) {
   if (!el || depth > maxDepth) return;
-  if ((int)out.count >= maxElements) return;
+  if ((int)out.count >= maxElements || gRevealed) return;
   if (budget->visited >= budget->visitCap) return;
+  if (gSkipWindows && CFArrayContainsValue(gSkipWindows, CFRangeMake(0, CFArrayGetCount(gSkipWindows)), el))
+    return;
   budget->visited++;
 
   static CFArrayRef attrNames = NULL;
@@ -169,8 +189,8 @@ static void walkAX(AXUIElementRef el, NSMutableArray *out, NSMutableSet *seen, i
 
   CGPoint pos;
   CGSize sz;
-  BOOL hasGeom = pointFromAX(AXV(A_POS), &pos) && sizeFromAX(AXV(A_SIZE), &sz) &&
-                 sz.width > 1 && sz.height > 1;
+  BOOL located = pointFromAX(AXV(A_POS), &pos) && sizeFromAX(AXV(A_SIZE), &sz);
+  BOOL hasGeom = located && sz.width > 1 && sz.height > 1;
 
   // Prefer real content (title → description → value); fall back to the
   // generic role description ("button", "text") only when nothing else exists.
@@ -179,31 +199,52 @@ static void walkAX(AXUIElementRef el, NSMutableArray *out, NSMutableSet *seen, i
   BOOL interactable = isInteractableRole(role, subrole);
 
   // On-screen check keeps offscreen / zero-area cruft out of the snapshot.
-  BOOL onScreen = hasGeom && CGRectIntersectsRect(screen, CGRectMake(pos.x, pos.y, sz.width, sz.height));
+  // `screen` is narrowed by every scroll area on the way down: AX keeps
+  // reporting a position for what is scrolled out of a window, and clicking
+  // there would hit whatever app is behind it.
+  CGRect frame = located ? CGRectMake(pos.x, pos.y, sz.width, sz.height) : CGRectNull;
+  CGRect visible = CGRectIntersection(screen, frame);
+  BOOL onScreen = hasGeom && !CGRectIsNull(visible) && visible.size.width > 1 && visible.size.height > 1;
+  if (onScreen) frame = visible;
+  if (hasGeom && [role isEqualToString:@"AXScrollArea"]) screen = visible;
 
-  if (hasGeom && onScreen && (interactable || hasText)) {
-    long cx = llround(pos.x + sz.width / 2.0);
-    long cy = llround(pos.y + sz.height / 2.0);
+  // Chromium clips what is scrolled away to nothing instead of reporting where
+  // it is, so a whole-document capture can't ask for a real size.
+  if ((onScreen || (gOffscreen && located && hasText)) && (interactable || hasText)) {
+    long cx = llround(CGRectGetMidX(frame));
+    long cy = llround(CGRectGetMidY(frame));
     NSString *key = [NSString stringWithFormat:@"%@|%@|%ld|%ld", role ?: @"", name ?: value ?: @"", cx, cy];
+    if (gRevealKey && [key isEqualToString:gRevealKey]) {
+      gRevealed = AXUIElementPerformAction(el, CFSTR("AXScrollToVisible")) == kAXErrorSuccess;
+      CFRelease(vals);
+      return;
+    }
     if (![seen containsObject:key]) {
       [seen addObject:key];
       NSMutableDictionary *d = [NSMutableDictionary dictionary];
+      if (!onScreen) d[@"off"] = @YES;
       if (role) d[@"role"] = role;
       if (subrole) d[@"subrole"] = subrole;
       NSString *displayName = name ?: roleDesc;
       if (displayName) d[@"name"] = displayName;
       if (value && ![value isEqualToString:(displayName ?: @"")]) d[@"value"] = value;
       if (placeholder) d[@"placeholder"] = placeholder;
-      // Click point = element center, ready to hand straight to click().
+      // Click point = center of the visible part, ready for click().
       d[@"cx"] = @((int)cx);
       d[@"cy"] = @((int)cy);
-      d[@"w"] = @((int)llround(sz.width));
-      d[@"h"] = @((int)llround(sz.height));
+      d[@"w"] = @((int)llround(frame.size.width));
+      d[@"h"] = @((int)llround(frame.size.height));
       if (!boolFromAX(AXV(A_ENABLED), YES)) d[@"disabled"] = @YES;
       if (boolFromAX(AXV(A_FOCUSED), NO)) d[@"focused"] = @YES;
       if (boolFromAX(AXV(A_SELECTED), NO)) d[@"selected"] = @YES;
       [out addObject:d];
     }
+  }
+
+  // A closed menu still lists its items and the Help search field.
+  if ([role isEqualToString:@"AXMenuBarItem"] && !boolFromAX(AXV(A_SELECTED), NO)) {
+    CFRelease(vals);
+    return;
   }
 
   // Children came back in the same batched call — no extra round-trip.
@@ -218,6 +259,25 @@ static void walkAX(AXUIElementRef el, NSMutableArray *out, NSMutableSet *seen, i
   }
   CFRelease(vals);
 #undef AXV
+}
+
+// The visible part of a web area, which is walked apart from its scroll area.
+static CGRect scrollClip(AXUIElementRef webEl, CGRect screen) {
+  CFTypeRef parent = NULL, posV = NULL, sizeV = NULL;
+  CGPoint pos;
+  CGSize sz;
+  AXUIElementCopyAttributeValue(webEl, kAXParentAttribute, &parent);
+  if (!parent) return screen;
+  if ([axCopyString((AXUIElementRef)parent, kAXRoleAttribute) isEqualToString:@"AXScrollArea"]) {
+    AXUIElementCopyAttributeValue((AXUIElementRef)parent, kAXPositionAttribute, &posV);
+    AXUIElementCopyAttributeValue((AXUIElementRef)parent, kAXSizeAttribute, &sizeV);
+    if (pointFromAX(posV, &pos) && sizeFromAX(sizeV, &sz))
+      screen = CGRectIntersection(screen, CGRectMake(pos.x, pos.y, sz.width, sz.height));
+  }
+  if (posV) CFRelease(posV);
+  if (sizeV) CFRelease(sizeV);
+  CFRelease(parent);
+  return screen;
 }
 
 // Force a Chromium / Electron / AppKit app to build its full accessibility
@@ -273,10 +333,34 @@ static void walkApp(pid_t pid, NSMutableArray *out, NSMutableSet *seen, int maxD
     for (CFIndex k = 0; k < CFArrayGetCount(arr) && (int)out.count < chromeMax; k++) {
       AXUIElementRef w = (AXUIElementRef)CFArrayGetValueAtIndex(arr, k);
       if (focusedWin && CFEqual(w, focusedWin)) continue;
+      // Another full window behind the focused one: one line, not its tree.
+      // Dialogs, popovers and menus are separate non-standard windows and
+      // still get walked.
+      NSString *sub = focusedWin ? axCopyString(w, kAXSubroleAttribute) : nil;
+      if ([sub isEqualToString:@"AXStandardWindow"]) {
+        if (!gSkipWindows) gSkipWindows = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+        CFArrayAppendValue(gSkipWindows, w);
+        NSString *title = trimmed(axCopyString(w, kAXTitleAttribute), 100);
+        CFTypeRef posV = NULL, sizeV = NULL;
+        CGPoint pos; CGSize sz;
+        AXUIElementCopyAttributeValue(w, kAXPositionAttribute, &posV);
+        AXUIElementCopyAttributeValue(w, kAXSizeAttribute, &sizeV);
+        if (title && pointFromAX(posV, &pos) && sizeFromAX(sizeV, &sz)) {
+          [out addObject:@{
+            @"role": @"AXWindow", @"name": title, @"value": @"background window",
+            @"cx": @((int)llround(pos.x + sz.width / 2.0)), @"cy": @((int)llround(pos.y + sz.height / 2.0)),
+            @"w": @((int)llround(sz.width)), @"h": @((int)llround(sz.height))
+          }];
+        }
+        if (posV) CFRelease(posV);
+        if (sizeV) CFRelease(sizeV);
+        continue;
+      }
       walkAX(w, out, seen, 0, maxDepth, chromeMax, &budget, screen, webAreas);
     }
   }
   walkAX(app, out, seen, 0, maxDepth, chromeMax, &budget, screen, webAreas);
+  if (gSkipWindows) CFArrayRemoveAllValues(gSkipWindows);
 
   // Page content: the deferred web areas get all remaining element budget.
   // Web content nests far deeper than native chrome, so allow extra depth.
@@ -286,10 +370,16 @@ static void walkApp(pid_t pid, NSMutableArray *out, NSMutableSet *seen, int maxD
     if (meta && !meta[@"url"]) {
       NSString *u = axCopyString(webEl, CFSTR("AXURL"));
       if (u.length) meta[@"url"] = trimmed(u, 200);
+      CFTypeRef loaded = NULL;
+      AXUIElementCopyAttributeValue(webEl, CFSTR("AXLoaded"), &loaded);
+      if (loaded && !boolFromAX(loaded, YES)) meta[@"loading"] = @YES;
+      if (loaded) CFRelease(loaded);
     }
-    walkAX(webEl, out, seen, 0, maxDepth + 14, maxElements, &budget, screen, NULL);
+    walkAX(webEl, out, seen, 0, maxDepth + 14, maxElements, &budget, scrollClip(webEl, screen), NULL);
     if ((int)out.count >= maxElements) break;
   }
+  // Lets the feed tell page content from the browser's own toolbar and tabs.
+  for (int k = beforeWeb; k < (int)out.count; k++) out[k][@"web"] = @YES;
   if (meta) {
     meta[@"webAreas"] = @([meta[@"webAreas"] intValue] + (int)webAreas.count);
     meta[@"webEls"] = @([meta[@"webEls"] intValue] + ((int)out.count - beforeWeb));
@@ -335,7 +425,24 @@ static pid_t pidForName(NSString *name) {
 // the main run loop spins. Electron's main loop pumps constantly, but a plain
 // CLI process (tests/harness) never does — its snapshot stays frozen at
 // launch state forever. Pump briefly in that case so the read is live.
+//
+// The process manager answers the same question directly, live and in
+// microseconds, so the 50ms pump is only the fallback. Deprecated since 10.9
+// but still the one call that is both current and loop-free.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+static pid_t frontProcessPid(void) {
+  ProcessSerialNumber psn;
+  pid_t pid = 0;
+  if (GetFrontProcess(&psn) == noErr) GetProcessPID(&psn, &pid);
+  return pid;
+}
+#pragma clang diagnostic pop
+
 static NSRunningApplication *liveFrontmostApp(void) {
+  pid_t pid = frontProcessPid();
+  NSRunningApplication *app = pid ? [NSRunningApplication runningApplicationWithProcessIdentifier:pid] : nil;
+  if (app) return app;
   if (NSApp == nil && NSThread.isMainThread)
     CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, false);
   return NSWorkspace.sharedWorkspace.frontmostApplication;
@@ -397,6 +504,7 @@ static NSString *buildSnapshot(pid_t pid, NSString *appName, int maxElements, in
   root[@"frontmostApp"] = appName ?: @"unknown";
   if (meta[@"window"]) root[@"window"] = meta[@"window"];
   if (meta[@"url"]) root[@"url"] = meta[@"url"];
+  if (meta[@"loading"]) root[@"loading"] = @YES;
   root[@"webAreas"] = meta[@"webAreas"] ?: @0;
   root[@"webEls"] = meta[@"webEls"] ?: @0;
   root[@"elements"] = elements;
@@ -410,7 +518,8 @@ static NSString *buildSnapshot(pid_t pid, NSString *appName, int maxElements, in
 
 static void clampLimits(int *maxElements, int *maxDepth) {
   if (*maxElements < 10) *maxElements = 10;
-  if (*maxElements > 800) *maxElements = 800;
+  int cap = gOffscreen ? 6000 : 800;
+  if (*maxElements > cap) *maxElements = cap;
   if (*maxDepth < 2) *maxDepth = 2;
   if (*maxDepth > 48) *maxDepth = 48;
 }
@@ -419,10 +528,50 @@ static Napi::Value CaptureUI(const Napi::CallbackInfo &info) {
   Napi::Env env = info.Env();
   int maxElements = info.Length() > 0 && info[0].IsNumber() ? info[0].As<Napi::Number>().Int32Value() : 400;
   int maxDepth = info.Length() > 1 && info[1].IsNumber() ? info[1].As<Napi::Number>().Int32Value() : 24;
+  gOffscreen = info.Length() > 3 && info[3].IsBoolean() && info[3].As<Napi::Boolean>().Value();
   clampLimits(&maxElements, &maxDepth);
+  int maxText = info.Length() > 2 && info[2].IsNumber() ? info[2].As<Napi::Number>().Int32Value() : 0;
   NSRunningApplication *front = liveFrontmostApp();
   pid_t pid = front ? front.processIdentifier : 0;
-  return Napi::String::New(env, buildSnapshot(pid, front.localizedName, maxElements, maxDepth, YES).UTF8String);
+  gMaxText = maxText > 0 ? (NSUInteger)(maxText > 4000 ? 4000 : maxText) : 0;
+  NSString *json = buildSnapshot(pid, front.localizedName, maxElements, maxDepth, YES);
+  gMaxText = 0;
+  gOffscreen = NO;
+  return Napi::String::New(env, json.UTF8String);
+}
+
+// scrollToElement(role, name, cx, cy, maxText) — bring an element from an
+// off-screen capture into view. The arguments must be exactly what that
+// capture reported; false when it is gone or its app can't scroll to it.
+static Napi::Value ScrollToElement(const Napi::CallbackInfo &info) {
+  Napi::Env env = info.Env();
+  if (info.Length() < 5) return Napi::Boolean::New(env, false);
+  NSString *role = [NSString stringWithUTF8String:info[0].As<Napi::String>().Utf8Value().c_str()];
+  NSString *name = [NSString stringWithUTF8String:info[1].As<Napi::String>().Utf8Value().c_str()];
+  NSRunningApplication *front = liveFrontmostApp();
+  if (!front) return Napi::Boolean::New(env, false);
+  gRevealKey = [NSString stringWithFormat:@"%@|%@|%ld|%ld", role, name,
+                                          (long)info[2].As<Napi::Number>().Int64Value(),
+                                          (long)info[3].As<Napi::Number>().Int64Value()];
+  gRevealed = NO;
+  gOffscreen = YES;
+  gMaxText = info[4].As<Napi::Number>().Uint32Value();
+  buildSnapshot(front.processIdentifier, front.localizedName, 6000, 48, NO);
+  BOOL ok = gRevealed;
+  gRevealKey = nil;
+  gRevealed = NO;
+  gOffscreen = NO;
+  gMaxText = 0;
+  return Napi::Boolean::New(env, ok);
+}
+
+// frontmostApp() — name of the app that has keyboard focus right now.
+// Cheap enough to call before every keystroke.
+static Napi::Value FrontmostApp(const Napi::CallbackInfo &info) {
+  @autoreleasepool {
+    NSString *name = liveFrontmostApp().localizedName;
+    return Napi::String::New(info.Env(), name ? name.UTF8String : "");
+  }
 }
 
 // captureApp(name, maxElements?, maxDepth?) — snapshot a specific app by name
@@ -557,6 +706,34 @@ static Napi::Value DoubleClick(const Napi::CallbackInfo &info) {
   postClick(pt, NO, 1);
   postClick(pt, NO, 2);
   return Napi::Boolean::New(env, true);
+}
+
+// mouseButton(down) — left button press or release at the pointer, for drags
+// and press-and-hold. Every press must be paired with a release.
+static Napi::Value MouseButton(const Napi::CallbackInfo &info) {
+  BOOL down = info.Length() >= 1 && info[0].IsBoolean() && info[0].As<Napi::Boolean>().Value();
+  CGEventRef ev = CGEventCreateMouseEvent(NULL, down ? kCGEventLeftMouseDown : kCGEventLeftMouseUp,
+                                          currentMouse(), kCGMouseButtonLeft);
+  if (ev) {
+    CGEventSetIntegerValueField(ev, kCGMouseEventClickState, 1);
+    CGEventPost(kCGHIDEventTap, ev);
+    CFRelease(ev);
+  }
+  return Napi::Boolean::New(info.Env(), ev != NULL);
+}
+
+// dragMouse(x, y) — pointer motion with the left button held. Apps ignore
+// plain mouse-moved events while a button is down.
+static Napi::Value DragMouse(const Napi::CallbackInfo &info) {
+  CGPoint pt = CGPointMake(info[0].As<Napi::Number>().DoubleValue(), info[1].As<Napi::Number>().DoubleValue());
+  CGWarpMouseCursorPosition(pt);
+  CGAssociateMouseAndMouseCursorPosition(true);
+  CGEventRef ev = CGEventCreateMouseEvent(NULL, kCGEventLeftMouseDragged, pt, kCGMouseButtonLeft);
+  if (ev) {
+    CGEventPost(kCGHIDEventTap, ev);
+    CFRelease(ev);
+  }
+  return Napi::Boolean::New(info.Env(), ev != NULL);
 }
 
 static Napi::Value Scroll(const Napi::CallbackInfo &info) {
@@ -749,13 +926,17 @@ static Napi::Value PromptAccessibility(const Napi::CallbackInfo &info) {
 
 static Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("captureUI", Napi::Function::New(env, CaptureUI));
+  exports.Set("scrollToElement", Napi::Function::New(env, ScrollToElement));
   exports.Set("captureApp", Napi::Function::New(env, CaptureApp));
+  exports.Set("frontmostApp", Napi::Function::New(env, FrontmostApp));
   exports.Set("moveMouse", Napi::Function::New(env, MoveMouse));
   exports.Set("getMousePos", Napi::Function::New(env, GetMousePos));
   exports.Set("hideCursor", Napi::Function::New(env, HideCursor));
   exports.Set("showCursor", Napi::Function::New(env, ShowCursor));
   exports.Set("click", Napi::Function::New(env, Click));
   exports.Set("doubleClick", Napi::Function::New(env, DoubleClick));
+  exports.Set("mouseButton", Napi::Function::New(env, MouseButton));
+  exports.Set("dragMouse", Napi::Function::New(env, DragMouse));
   exports.Set("scroll", Napi::Function::New(env, Scroll));
   exports.Set("pressKey", Napi::Function::New(env, PressKey));
   exports.Set("typeText", Napi::Function::New(env, TypeText));

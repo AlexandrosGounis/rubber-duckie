@@ -40,6 +40,20 @@
           }
         }]
       ]
+    },
+    {
+      "target_name": "pointer_overlay",
+      "type": "executable",
+      "sources": ["src/pointer_overlay.m"],
+      "conditions": [
+        ["OS=='mac'", {
+          "xcode_settings": {
+            "CLANG_ENABLE_OBJC_ARC": "YES",
+            "MACOSX_DEPLOYMENT_TARGET": "10.15",
+            "OTHER_LDFLAGS": ["-framework Cocoa", "-framework QuartzCore"]
+          }
+        }]
+      ]
     }
   ]
 }
