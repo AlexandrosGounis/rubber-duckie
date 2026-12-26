@@ -9,6 +9,10 @@ import { isMessage, type Step } from './steps'
 
 export const TERMINAL = /^(iterm2?|terminal|warp|ghostty|kitty|alacritty|wezterm|hyper|tabby)$/i
 
+// The window the agent is being run from. Typing there would answer its own
+// chat, and a click could approve its own request.
+export const ASSISTANT = /^(chatgpt|codex|claude|skydive)$/i
+
 // The app the agent itself opened or clicked in. Reading the screen never
 // changes it: if the user switches apps, the agent sees the new one but must
 // not type there. A url once ended up in the user's terminal, Return included.
@@ -26,6 +30,7 @@ export class Runner {
     }
     const front = mac.frontmostApp()
     if (s.action !== 'activate_app' && isDirty(s)) {
+      if (ASSISTANT.test(front)) return `${front} is off limits; open the app to use first`
       if (!working && TERMINAL.test(front)) return `${front} is in front; open the app to use first`
       const app = working ?? this.pending.before?.frontmostApp
       if (app && !(await focusIs(app)))

@@ -1,0 +1,12 @@
+{
+  "name": "rubber-duckie",
+  "description": "Lets Claude use your Mac by reading the screen as text.",
+  "owner": { "name": "Alex Gounis" },
+  "plugins": [
+    {
+      "name": "rubber-duckie",
+      "source": "./plugin",
+      "description": "Uses your Mac's real mouse and keyboard, reads the screen as text and circles the answer."
+    }
+  ]
+}

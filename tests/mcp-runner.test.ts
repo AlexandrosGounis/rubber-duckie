@@ -59,4 +59,11 @@ describe('typing only where the agent is working', () => {
     expect(await run('open iTerm2\ntype ls')).toBeNull()
     expect(screen.typed).toEqual(['ls'])
   })
+  it('never touches the assistant it is run from, even when told to open it', async () => {
+    screen.front = 'ChatGPT'
+    expect(await run('type yes\nkey return')).toMatch(/ChatGPT is off limits/)
+    expect(await run('open ChatGPT\nkey return')).toMatch(/ChatGPT is off limits/)
+    expect(await run('open Safari\ntype hello')).toBeNull()
+    expect(screen.typed).toEqual(['hello'])
+  })
 })

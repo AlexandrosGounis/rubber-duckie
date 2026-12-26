@@ -30,7 +30,8 @@ server.registerTool(
         .describe(
           'Return only lines containing this text, from the whole page. Much cheaper; use when you know what you need. a|b = either'
         )
-    }
+    },
+    annotations: { title: 'Use the Mac', destructiveHint: true, openWorldHint: true }
   },
   (a) => act(a.do, a.look)
 )
@@ -43,7 +44,7 @@ server.registerTool(
       q: z.string().optional(),
       app: z.string().optional().describe('Background app to read')
     },
-    annotations: { readOnlyHint: true }
+    annotations: { title: 'Read the screen', readOnlyHint: true }
   },
   (a) => look(a.q, a.app)
 )
@@ -53,7 +54,7 @@ server.registerTool(
   {
     description: 'Pixels, only for canvas or images, or when act fails twice.',
     inputSchema: { region: z.string().optional().describe('x,y,w,h') },
-    annotations: { readOnlyHint: true }
+    annotations: { title: 'Take a screenshot', readOnlyHint: true }
   },
   (a) => takeScreenshot(a.region)
 )

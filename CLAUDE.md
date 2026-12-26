@@ -9,7 +9,9 @@ Rubber Duckie (package name: `rubber-duckie`) — a macOS Electron app with two 
 1. **Duckie spotlight** — an always-on-top liquid-glass panel (the visible app). Type a task and Claude drives the real mouse/keyboard via the `mac_input` native addon (AX snapshots + CGEvents), narrating progress in the HUD.
 2. **Task scheduler** — persistent prompts that run through the `claude` CLI unattended on a schedule, with per-run NDJSON logs, reports, diffs, and a session chat. Autopilot rules can auto-queue tasks from GitHub/Jira/Trello/Asana.
 
-Everything executes through the Claude Code CLI — there is no direct API integration and no API key.
+It also ships as a **plugin** (`plugin/`) that gives Claude or Codex the same screen reading and input as an MCP server, without Electron.
+
+Everything in the app executes through the Claude Code CLI — there is no direct API integration and no API key.
 
 ## Commands
 
@@ -20,6 +22,8 @@ yarn build:mac        # macOS distributable
 yarn test             # vitest run (tests/ — single file: yarn vitest run tests/scheduler.test.ts)
 yarn lint             # ESLint with cache
 yarn typecheck        # typecheck:node + typecheck:web
+yarn typecheck:mcp    # mcp/ only
+yarn plugin:build     # rebuild plugin/server after any change in mcp/ or native/ (output is committed)
 ```
 
 Use **yarn**, not npm.
@@ -38,6 +42,9 @@ Use **yarn**, not npm.
 - `src/renderer/src/` — React 19, plain co-located CSS (no Tailwind). `main.tsx` routes `#onboarding` to the onboarding window; everything else renders `App`. The main timeline window currently stays hidden — the duckie panel and onboarding window are the visible surfaces.
 - `src/shared/` — types + parsers shared by main/renderer (stream-log, run-report, schedule, claude, permissions, computer).
 - `native/src/` — `mac_input.mm` (AX capture, CGEvent input, accessibility checks) and `glass_sidebar.mm` (`NSGlassEffectView` panels). Build output in `native/build/` is gitignored.
+
+- `mcp/` — the MCP server (plain Node, no Electron): step language (`steps.ts`), step runner and its typing guards (`runner.ts`), text feed (`feed.ts`, `format.ts`, `slim.ts`), live mode (`live.ts`, not in the plugin).
+- `plugin/` — what people install. Codex reads `plugin.json` + `mcp.json`, Claude reads `.claude-plugin/plugin.json` + `.mcp.json`; keep the versions equal, also in `mcp/server.ts`. `server/start.sh` finds Node, because apps opened from the Dock get a bare PATH. Marketplaces: `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`.
 
 ## Startup / onboarding flow
 

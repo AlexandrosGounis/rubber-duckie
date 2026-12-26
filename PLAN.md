@@ -1,7 +1,6 @@
 # Text-feed computer use: next steps and testing
 
-Branch `new/mcp-text-feed`. Nothing is committed yet. Registered for this project with
-`claude mcp add duckie` (local scope).
+The server lives in `mcp/` and ships as the plugin in `plugin/`.
 
 ## The idea
 
@@ -195,7 +194,7 @@ end.
 - Use it from an interactive Claude Code session, not only `claude -p`:
 
 ```bash
-claude mcp add duckie -- node /Users/alex/rubber-duckie/out/mcp/server.js
+claude mcp add duckie -- "$PWD/plugin/server/start.sh"
 ```
 
 ## Step 5: missing capabilities
@@ -208,11 +207,8 @@ claude mcp add duckie -- node /Users/alex/rubber-duckie/out/mcp/server.js
 
 ## Step 6: decide the shape of the repo
 
-Open decisions for after the eval:
+Decided (2026-12-26): the Electron app stays, and the server ships beside it as a plugin for Claude and
+Codex that installs straight from this repository.
 
-- Remove the Electron app (duckie panel, scheduler, onboarding) or keep it beside the server.
-  The server currently carries its own copies of the settle and slimming logic from
-  `src/main/computer/snapshot.ts`; whichever side survives should own them.
-- How the server ships: run from the repo, or a packaged binary so Accessibility attaches to a
-  stable app identity instead of whatever terminal launched it.
-- Update `CLAUDE.md` once the direction is settled.
+Open: the server carries its own copies of the settle and slimming logic from
+`src/main/computer/snapshot.ts`, and Accessibility attaches to whichever app launched it.

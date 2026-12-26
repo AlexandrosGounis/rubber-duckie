@@ -35,6 +35,22 @@ This is an alternative solution to computer-vision where every element on the sc
 
 First launch walks you through everything: macOS permissions, installing Claude Code (it can do that for you, right from the app), and signing in, then the duck appears.
 
+## Use it inside Claude or ChatGPT
+
+The same screen reading and mouse control also comes as a small plugin, without the app. It needs an Apple Silicon Mac and [Node](https://nodejs.org) 18 or later.
+
+```bash
+# Claude Code
+claude plugin marketplace add AlexandrosGounis/rubber-duckie
+claude plugin install rubber-duckie@rubber-duckie
+
+# Codex and the ChatGPT desktop app
+codex plugin marketplace add AlexandrosGounis/rubber-duckie
+codex plugin add rubber-duckie@rubber-duckie
+```
+
+Permissions, examples and safety notes are in [plugin/README.md](plugin/README.md).
+
 ## How to run
 
 Built with Electron, Vite, TypeScript, and React, on top of the [Claude Code](https://claude.com/claude-code) CLI.

@@ -1,0 +1,12 @@
+{
+  "name": "rubber-duckie",
+  "interface": { "displayName": "Rubber Duckie" },
+  "plugins": [
+    {
+      "name": "rubber-duckie",
+      "source": { "source": "local", "path": "./plugin" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}
