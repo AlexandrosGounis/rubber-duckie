@@ -1,13 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const chrome = vi.hoisted(() => ({ tabs: [] as string[], at: 0, keys: [] as string[] }))
+const chrome = vi.hoisted(() => ({
+  tabs: [] as string[],
+  at: 0,
+  keys: [] as string[],
+  app: 'Google Chrome',
+  opened: [] as string[]
+}))
 vi.mock('child_process', () => ({
-  execFile: (_: string, args: string[]) => (chrome.at = chrome.tabs.push(args.at(-1)!) - 1)
+  execFile: (_: string, args: string[]) => {
+    chrome.opened = args
+    chrome.at = chrome.tabs.push(args.at(-1)!) - 1
+  }
 }))
 vi.mock('../mcp/native', () => ({
   mac: {
     capture: () => ({
-      frontmostApp: 'Google Chrome',
+      frontmostApp: chrome.app,
       url: chrome.tabs[chrome.at],
       elements: chrome.tabs.map((_, i) => ({
         role: 'AXRadioButton',
@@ -46,5 +55,11 @@ describe('opening urls', () => {
     chrome.tabs.splice(1, 1)
     await visit('https://b.test/1')
     expect(chrome.tabs).toEqual(['https://user.test/', 'https://b.test/2', 'https://b.test/1'])
+  })
+
+  it('uses the browser that is in front at that moment', async () => {
+    chrome.app = 'Safari'
+    await openUrl('https://c.test/')
+    expect(chrome.opened).toEqual(['-a', 'Safari', 'https://c.test/'])
   })
 })

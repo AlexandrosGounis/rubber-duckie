@@ -1,7 +1,6 @@
 // Opens urls, and finds the way back to the ones already open. Browsers show
 // only titles on their tabs, so the position is remembered and then checked.
 import { execFile } from 'child_process'
-import { lastSnapshot } from './feed'
 import { mac, type UISnapshot } from './native'
 import { isBrowser, sleep } from './settle'
 
@@ -41,7 +40,8 @@ async function backTo(url: string): Promise<boolean> {
 export async function openUrl(url: string): Promise<void> {
   if (await backTo(url)) return
   latest = url
-  const front = lastSnapshot()
-  const app = front && isBrowser(front) ? ['-a', front.frontmostApp] : []
+  // Asked now, not remembered: the step before may just have opened a browser.
+  const front = mac.capture()
+  const app = isBrowser(front) ? ['-a', front.frontmostApp] : []
   execFile('/usr/bin/open', [...app, url], () => {})
 }
