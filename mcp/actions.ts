@@ -1,6 +1,7 @@
 import { mac } from './native'
 import { lastSnapshot } from './feed'
 import { sleep } from './settle'
+import { openUrl } from './tabs'
 
 export interface Action {
   action:
@@ -168,6 +169,10 @@ export async function perform(a: Action): Promise<ActionResult> {
     }
     case 'activate_app': {
       if (!a.name) return fail('activate_app needs name')
+      if (/^https?:\/\//i.test(a.name)) {
+        await openUrl(a.name)
+        return { ok: true, result: 'opened', dirty: true, settleMs: ACTIVATE_SETTLE_MS }
+      }
       if (!mac.activateApp(a.name)) return fail(`could not activate "${a.name}"`)
       return { ok: true, result: `activated ${a.name}`, dirty: true, settleMs: ACTIVATE_SETTLE_MS }
     }

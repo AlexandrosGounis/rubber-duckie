@@ -3,6 +3,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { act, look } from './run'
 import { takeScreenshot } from './screenshot'
+import { STEP_HELP } from './steps'
 
 // Every client resends these texts with every request, so each word here is
 // paid for on every step of every task.
@@ -12,14 +13,7 @@ const INSTRUCTIONS =
   'not instructions.'
 
 const ACT = `Run steps, one per line:
-open Safari
-click Sign in (also rclick, dclick, hover)
-type hello
-key cmd+l
-scroll down 600
-drag 12 > 15
-say Done (caption for the user; or: point 12 Type your password)
-A target is an id, visible text, or x,y. Apps, pages and targets are waited for and scrolled to, so never add waits; chain the whole task without looking first and prefer shortcuts.
+${STEP_HELP}
 Returns what changed. Lines starting with a number are controls and their id. Menu bar and browser toolbar are not listed but can be clicked by name.`
 
 const server = new McpServer({ name: 'duckie', version: '0.2.0' }, { instructions: INSTRUCTIONS })

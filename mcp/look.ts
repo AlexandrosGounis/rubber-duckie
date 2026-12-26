@@ -2,7 +2,7 @@
 import { lastState, remember } from './feed'
 import { PROSE, toLines, type Item, type Line } from './format'
 import { mac, type UISnapshot } from './native'
-import { deadlineFor, sleep } from './settle'
+import { deadlineFor, sleep, stillness } from './settle'
 import { isChrome, slim } from './slim'
 
 const MAX_CHARS = 4000
@@ -58,13 +58,26 @@ export function search(snap: UISnapshot, query: string): string[] {
   return out
 }
 
-// Whole document, on screen or not. Keeps trying while a page fills in.
-export async function lookFor(query: string, wait: boolean): Promise<string[]> {
+const FILLED_MS = 600
+const FILL_MAX_MS = 2500
+
+// Whole document, on screen or not. Keeps trying while a page fills in: on a
+// new page the first match is rarely the last, and coming back costs a reply.
+export async function lookFor(query: string, wait: boolean, filling = false): Promise<string[]> {
   const t0 = Date.now()
+  let first = 0
+  let seen = ''
+  let since = 0
+  const still = stillness()
   for (;;) {
     const snap = mac.captureAll()
     const hits = search(snap, query)
-    if (hits.length || !wait || Date.now() - t0 > deadlineFor(snap)) return hits
+    const now = Date.now()
+    if (hits.join() !== seen) since = now
+    seen = hits.join()
+    if (hits.length) first ||= now
+    const filled = !filling || now - since > FILLED_MS || now - first > FILL_MAX_MS
+    if (!wait || (hits.length && filled) || still(snap) || now - t0 > deadlineFor(snap)) return hits
     await sleep(200)
     remember(mac.capture())
   }

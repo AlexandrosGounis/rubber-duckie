@@ -6,8 +6,13 @@ const DEADLINE_MS = 3000
 // Chromium/WebKit build AX trees lazily — a half-loaded snapshot costs a
 // whole "still loading → wait" model round-trip.
 const DEADLINE_BROWSER_MS = 6000
-const CHANGE_WAIT_MS = 1200
-const CHANGE_WAIT_BROWSER_MS = 3500
+const PAGE_WAIT_MS = 3500
+// How long to wait for a reaction that may never come. Live mode can afford
+// less: a reply costs it under a second, and it sees late changes next time.
+const PATIENT = { change: 1200, changeBrowser: 3500, quiet: 1500, typing: 900 }
+const LIVE = { change: 500, changeBrowser: 900, quiet: 700, typing: 500 }
+let pace = PATIENT
+export const setLive = (on: boolean): void => void (pace = on ? LIVE : PATIENT)
 const NAVIGATION_WAIT_MS = 1500
 // A capture itself takes 100-300ms, so this is only the pause between two.
 const POLL_MS = 100
@@ -29,6 +34,19 @@ export function fpOf(snap: UISnapshot): string {
   return `${snap.frontmostApp}|${snap.url ?? ''}|${snap.elements.length}|${h}`
 }
 
+/** Says when the screen has been still for so long that more waiting is pointless. */
+export function stillness(mayNavigate = false): (snap: UISnapshot) => boolean {
+  const quiet = mayNavigate ? Math.max(pace.quiet, NAVIGATION_WAIT_MS) : pace.quiet
+  let fp = ''
+  let since = 0
+  return (snap) => {
+    const now = fpOf(snap)
+    if (now !== fp || snap.loading) since = Date.now()
+    fp = now
+    return Date.now() - since > quiet
+  }
+}
+
 /** What has been done to the UI since the last settled capture. */
 export interface Pending {
   dirty: boolean
@@ -44,7 +62,7 @@ export interface Pending {
 function navigating(snap: UISnapshot, waited: number, { before, mayNavigate }: Pending): boolean {
   if (!isBrowser(snap)) return false
   // No url means no page yet, or a window that has none to show.
-  if (!snap.webEls) return !!snap.url || waited < CHANGE_WAIT_BROWSER_MS
+  if (!snap.webEls) return !!snap.url || waited < PAGE_WAIT_MS
   if (before && before.url !== snap.url) return false
   return !!snap.loading || (!!mayNavigate && waited < NAVIGATION_WAIT_MS)
 }
@@ -77,7 +95,7 @@ export async function captureReady(pending: Pending): Promise<UISnapshot> {
     if (elapsed >= deadlineFor(snap)) break
     if (!navigating(snap, elapsed, pending)) {
       if (!changed && fpOf(snap) !== preFp) changed = true
-      if (!changed && elapsed >= (isBrowser(snap) ? CHANGE_WAIT_BROWSER_MS : CHANGE_WAIT_MS))
+      if (!changed && elapsed >= (isBrowser(snap) ? pace.changeBrowser : pace.change))
         changed = true
       if (changed) {
         if (!dirty) break
@@ -93,22 +111,24 @@ export async function captureReady(pending: Pending): Promise<UISnapshot> {
   return snap
 }
 
-const TYPING_WAIT_MS = 900
 const isField = (e: UISnapshot['elements'][number]): boolean =>
   !!e.focused && /Text(Field|Area)|ComboBox|SearchField/.test(e.role ?? '')
 
 // Between two keyboard steps: a shortcut has to open its box, and a box has to
 // take in what was typed, before the next key means what it should. Returns as
 // soon as the last step shows; text also waits for a field to land in.
-export async function readyForKeys(before: UISnapshot, typing: boolean): Promise<UISnapshot> {
+export async function readyForKeys(
+  before: UISnapshot | undefined,
+  typing: boolean
+): Promise<UISnapshot> {
   const t0 = Date.now()
-  const preFp = fpOf(before)
+  const preFp = before && fpOf(before)
   let prev = ''
   for (;;) {
     const snap = mac.capture()
     const fp = fpOf(snap)
     const settled = fp !== preFp && fp === prev && (!typing || snap.elements.some(isField))
-    if (settled || Date.now() - t0 > TYPING_WAIT_MS) return snap
+    if (settled || Date.now() - t0 > pace.typing) return snap
     prev = fp
     await sleep(40)
   }

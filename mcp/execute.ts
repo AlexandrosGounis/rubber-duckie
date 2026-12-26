@@ -1,9 +1,9 @@
 // Runs one step: finds its target, checks the right app is in front, acts.
-import { perform } from './actions'
+import { perform, type Action } from './actions'
 import { showMessage } from './message'
 import { mac } from './native'
 import { captureReady, readyForKeys, sleep, type Pending } from './settle'
-import type { Step } from './steps'
+import { isMessage, type Step } from './steps'
 import { center, resolve } from './targets'
 
 const KEYBOARD = new Set(['type_text', 'press_key'])
@@ -13,10 +13,10 @@ const sameApp = (a: string, b: string): boolean => {
   return x === y || x.includes(y) || y.includes(x)
 }
 
-// Keystrokes land in whatever app is in front. If that is not the app the
+// Input lands in whatever app is in front. If that is not the app the
 // model last saw or just activated (the user switched, a dialog stole focus,
 // activation is still in flight), typing would hit the wrong window.
-async function focusIs(app: string): Promise<boolean> {
+export async function focusIs(app: string): Promise<boolean> {
   for (let i = 0; i < 6; i++) {
     const front = mac.frontmostApp()
     // Empty means the probe failed; don't block on a guess.
@@ -36,32 +36,30 @@ export async function settleBefore(s: Step, pending: Pending): Promise<Pending> 
   const { before, mayNavigate } = pending
   if (!KEYBOARD.has(s.action)) return { ...pending, before: mac.capture() }
   const typing = s.action === 'type_text'
-  const ready =
-    mayNavigate || !before ? await captureReady(pending) : await readyForKeys(before, typing)
+  const ready = mayNavigate ? await captureReady(pending) : await readyForKeys(before, typing)
   return { dirty: true, before: ready }
 }
 
 /** Runs one step; a string is the reason it failed. */
 export async function runStep(
   s: Step,
-  app: string | undefined,
   pending: Pending
 ): Promise<string | { mayNavigate: boolean }> {
-  if (KEYBOARD.has(s.action) && app && !(await focusIs(app)))
-    return `${mac.frontmostApp()} is in front, not ${app}, so nothing was typed`
   const at = s.at == null ? null : await resolve(s.at, pending)
   if (typeof at === 'string') return at
-  if (s.action === 'say' || s.action === 'point')
-    return showMessage(at, s.text) ?? { mayNavigate: false }
+  if (isMessage(s))
+    return (
+      showMessage(at, s.text, s.action === 'circle' ? 'circle' : 'arrow') ?? { mayNavigate: false }
+    )
   const to = s.to == null ? null : await resolve(s.to, { dirty: false })
   if (typeof to === 'string') return to
   const from = at ? center(at) : {}
   const drop = to ? { to_x: center(to).x, to_y: center(to).y } : {}
-  const r = await perform({ ...s, action: s.action, ...from, ...drop })
+  const r = await perform({ ...s, action: s.action as Action['action'], ...from, ...drop })
   await sleep(r.settleMs)
   if (!r.ok) return r.result
   return { mayNavigate: s.key === 'return' || (s.action === 'click' && !!at?.link) }
 }
 
 export const isDirty = (s: Step): boolean =>
-  !['wait', 'move_mouse', 'point', 'say'].includes(s.action)
+  !isMessage(s) && !['wait', 'move_mouse'].includes(s.action)

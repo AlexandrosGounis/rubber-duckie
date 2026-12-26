@@ -55,4 +55,15 @@ describe('step language', () => {
     expect(parseSteps('type')).toMatch(/nothing was done/)
     expect(parseSteps('')).toBe('no steps given')
   })
+
+  it('treats enter as return, which is what waits for a page', () => {
+    expect(parseSteps('key enter')).toEqual(parseSteps('key return'))
+  })
+
+  it('reads what to mark and the label for it', () => {
+    expect(parseSteps('circle 12 Cheapest: €51\npoint "Log in" Yours to do')).toEqual([
+      { action: 'circle', at: '12', text: 'Cheapest: €51' },
+      { action: 'point', at: 'Log in', text: 'Yours to do' }
+    ])
+  })
 })

@@ -2,14 +2,28 @@
 // because the model pays most for the tokens it writes.
 import type { Action } from './actions'
 
+/** Shown to the person at the screen; touches nothing. */
+export type Message = 'point' | 'circle' | 'say'
+
 export type Step = Omit<Action, 'action'> & {
-  action: Action['action'] | 'point' | 'say'
+  action: Action['action'] | Message
   /** Element id, visible text, or "x,y". */
   at?: string
   to?: string
   /** Pressed right after the previous key, as in "key down down return". */
   chained?: boolean
 }
+
+/** What a model is told about the language. */
+export const STEP_HELP = `open Safari (or a url, in a new tab)
+click Sign in (also rclick, dclick, hover)
+type hello
+key cmd+l
+scroll down 600
+drag 12 > 15
+say Comparing dates (caption for the user)
+circle 12 Cheapest: €51 (red ring and label on an id or "quoted text", to show an answer; or: point 12 Type your password)
+A target is an id, visible text, or x,y. Apps, pages and targets are waited for and scrolled to, so never add waits; chain the whole task without looking first and prefer shortcuts.`
 
 const CLICKS: Record<string, Partial<Step>> = {
   click: { action: 'click' },
@@ -32,7 +46,8 @@ function keyStep(combo: string): Step {
   }
   return {
     action: 'press_key',
-    key: key.length === 1 ? key.toLowerCase() : key,
+    key:
+      key.length === 1 || /^enter$/i.test(key) ? key.toLowerCase().replace('enter', 'return') : key,
     modifiers: mods.reverse().map((m) => names[m.toLowerCase()] ?? m.toLowerCase())
   }
 }
@@ -66,12 +81,14 @@ function parseLine(line: string): Step[] | null {
     const amount = m[2] ? Number(m[2]) : undefined
     return [{ action: 'scroll', direction, amount, at: m[3] && unquote(m[3]) }]
   }
-  if (verb === 'point') {
+  if (verb === 'point' || verb === 'circle') {
     const m = /^("[^"]+"|\S+)\s*(.*)$/.exec(rest)!
-    return [{ action: 'point', at: unquote(m[1]), text: m[2] }]
+    return [{ action: verb, at: unquote(m[1]), text: m[2] }]
   }
   return null
 }
+
+export const isMessage = (s: Step): boolean => ['say', 'point', 'circle'].includes(s.action)
 
 export function parseSteps(script: string): Step[] | string {
   const steps: Step[] = []

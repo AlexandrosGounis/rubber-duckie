@@ -1,7 +1,7 @@
 // Turns a step's target (id, visible text or "x,y") into an element or point.
 import { elementById, remember } from './feed'
 import { mac, type UIElement, type UISnapshot } from './native'
-import { captureReady, deadlineFor, sleep, type Pending } from './settle'
+import { captureReady, deadlineFor, stillness, sleep, type Pending } from './settle'
 import { isChrome, isText, slim } from './slim'
 import type { Rect } from './pointer'
 
@@ -53,6 +53,7 @@ function pick(snap: UISnapshot, text: string): UIElement | string | undefined {
 // Waits for the text to appear, then looks for it further down the document
 // and scrolls it into view.
 async function byText(text: string, pending: Pending): Promise<Target | string> {
+  const still = stillness(pending.mayNavigate)
   const t0 = Date.now()
   let snap = await captureReady(pending)
   let hidden = false
@@ -71,7 +72,8 @@ async function byText(text: string, pending: Pending): Promise<Target | string> 
       }
     }
     if (hidden) return `"${text}" is out of view and would not scroll into it; scroll there first`
-    if (Date.now() - t0 > deadlineFor(snap)) return `nothing on screen says "${text}"`
+    if (still(snap) || Date.now() - t0 > deadlineFor(snap))
+      return `nothing on screen says "${text}"`
     await sleep(150)
   }
 }

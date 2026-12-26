@@ -126,6 +126,38 @@ is 3.1 million values but only 1,372 tokens. Raw values are the argument for ban
 Next: time the same three tasks in Skydive (free for eligible customers up to 60 minutes a week until
 2027-01-02) and run Claude's own computer use on them.
 
+## Live mode (2026-12-26)
+
+MCP is round-based: the client runs a tool only once the whole call is written, then the model waits for
+the result. `mcp/live.ts` drops that. One warm `claude` process streams plain step lines, each line runs
+as soon as it is complete, and what changed on screen is sent back without being asked for.
+
+`node scripts/mcp-live.mjs "task" --model claude-opus-5-6` (default model: Haiku 5.5, low effort)
+
+| task                                | rounds        | live, Opus 5.6 low   | live, Haiku 5.5       |
+| ----------------------------------- | ------------- | -------------------- | --------------------- |
+| Skyscanner: SKG to Venice, 1-15 Jan | 59 s, $0.28   | 36 s; 28 s, $0.08    | not done in 42 s      |
+| Wikipedia: read a date              | 8.3 s, $0.006 | 5.7 s, 7.6 s, $0.020 | 5.2 s, 11.9 s, $0.001 |
+
+- Few runs: one for Skyscanner in rounds, two per live cell. The Wikipedia rounds figure is the median of
+  five at medium effort. The Opus live runs cost more there because each starts with a cold cache.
+- First action after 1.6 to 2.5 s, once 4.7 s. A warm reply starts in 0.5 to 1.3 s; that is the floor.
+- Haiku reacts fastest but plans badly (it stepped through the days one by one).
+- Fixed on the way: waits end when the screen is still instead of after 6 s; `open <url>`; `key enter`.
+- Safety: input only goes to the app the agent opened or clicked in, and never to a terminal it did not
+  open. The 13-tool version typed a url and Return into the user's terminal when it came to the front.
+
+Guidance on screen: live mode captions each stage (`say`), circles the answer in red with a reason
+(`circle`), and can stop to `ask`. Marks add up and stay for two minutes or until the user clicks, scrolls or
+types, also after the run has ended. Drawn by the same native helper as the arrow.
+
+The same search in EUR with these: 18.8 s (one day checked live, $0.08) and 38.5 s (four days, $0.17). The
+second lost 8 to 10 s to pages it left before reading. Since then each `look` is answered on the page it was
+written for, waits for a new page to fill in, and a url that is already open is switched to.
+
+Next: AXObserver events instead of polling, Opus planning with Haiku acting, a process kept warm between
+tasks, and one MCP tool that hands a whole task to live mode.
+
 ## Step 1: run the live eval
 
 ```bash

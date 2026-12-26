@@ -1,15 +1,16 @@
 // Executes steps and answers with the next piece of the text feed.
 import { mac } from './native'
-import { syncMouse, userTookOver } from './actions'
-import { isDirty, runStep, settleBefore } from './execute'
+import { syncMouse } from './actions'
 import { emit, lastSnapshot, logCall, markTold, remember, toldHeader } from './feed'
 import { fit, headerOf, outline, toLines } from './format'
 import { lookFor } from './look'
 import { aiCursor, hidePointer } from './pointer'
 import { autocorrected, captureReady, settleStats, type Pending } from './settle'
+import { Runner } from './runner'
 import { slim } from './slim'
 import { itemsOf } from './state'
-import { parseSteps } from './steps'
+import { noteTab } from './tabs'
+import { isMessage, parseSteps } from './steps'
 
 export interface ToolResult {
   [key: string]: unknown
@@ -29,11 +30,12 @@ const NO_AX =
   '(System Settings → Privacy & Security → Accessibility), then retry.'
 const PAUSED = 'PAUSED: the user took the mouse. Never redo what they did. Screen now:\n'
 
-async function report(pending: Pending, look?: string): Promise<string> {
+export async function report(pending: Pending, look?: string): Promise<string> {
   const snap = await captureReady(pending)
+  noteTab(snap)
   if (!look) return emit(snap).text
   remember(snap)
-  const hits = await lookFor(look, pending.dirty)
+  const hits = await lookFor(look, pending.dirty, pending.mayNavigate)
   if (!hits.length) return `no match for "${look}"\n${emit(mac.capture(), true).text}`
   // The url tells the model whether the answer came from the right page.
   const now = headerOf(lastSnapshot()!)
@@ -47,32 +49,20 @@ export async function act(script: string, look?: string): Promise<ToolResult> {
   if (!mac.hasAccessibility()) return text(NO_AX, true)
   const steps = parseSteps(script)
   if (typeof steps === 'string') return text(steps, true)
-  const messageOnly = steps.every((s) => s.action === 'say' || s.action === 'point')
+  const messageOnly = steps.every(isMessage)
   hidePointer()
   if (!messageOnly) aiCursor(AI_CURSOR_MS + 10_000)
 
+  const runner = new Runner()
   let failed = ''
-  let paused = false
-  let pending: Pending = { dirty: false, before: lastSnapshot() }
-  let app = pending.before?.frontmostApp
   for (const [i, s] of steps.entries()) {
-    if (!messageOnly && userTookOver()) {
-      paused = true
-      failed = i ? `stopped before step ${i + 1}\n` : ''
-      break
-    }
-    if (s.action === 'activate_app') app = s.name
-    pending = await settleBefore(s, pending)
-    const done = await runStep(s, app, pending)
-    if (typeof done === 'string') {
-      failed = `step ${i + 1} of ${steps.length} failed: ${done}\n`
-      break
-    }
-    // Finding a target settled everything before it.
-    if (s.at != null) pending = { dirty: false, before: lastSnapshot() }
-    if (isDirty(s)) pending.dirty = true
-    if (done.mayNavigate) pending.mayNavigate = true
+    const error = await runner.step(s)
+    if (!error) continue
+    if (!runner.paused) failed = `step ${i + 1} of ${steps.length} failed: ${error}\n`
+    else if (i) failed = `stopped before step ${i + 1}\n`
+    break
   }
+  const { paused, pending } = runner
   if (messageOnly) return text(failed || 'ok', !!failed)
   const actMs = Date.now() - t0
   let body: string
