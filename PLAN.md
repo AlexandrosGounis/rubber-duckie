@@ -207,8 +207,7 @@ claude mcp add duckie -- "$PWD/plugin/server/start.sh"
 
 ## Step 6: decide the shape of the repo
 
-Decided (2026-12-26): the Electron app stays, and the server ships beside it as a plugin for Claude and
-Codex that installs straight from this repository.
+Decided (2026-12-28): the Electron app is gone. This repository is the server and the plugin for Claude
+and Codex that installs straight from it.
 
-Open: the server carries its own copies of the settle and slimming logic from
-`src/main/computer/snapshot.ts`, and Accessibility attaches to whichever app launched it.
+Open: Accessibility attaches to whichever app launched the server.
