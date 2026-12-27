@@ -4,62 +4,32 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Rubber Duckie (package name: `rubber-duckie`) — a macOS Electron app with two faces:
-
-1. **Duckie spotlight** — an always-on-top liquid-glass panel (the visible app). Type a task and Claude drives the real mouse/keyboard via the `mac_input` native addon (AX snapshots + CGEvents), narrating progress in the HUD.
-2. **Task scheduler** — persistent prompts that run through the `claude` CLI unattended on a schedule, with per-run NDJSON logs, reports, diffs, and a session chat. Autopilot rules can auto-queue tasks from GitHub/Jira/Trello/Asana.
-
-It also ships as a **plugin** (`plugin/`) that gives Claude or Codex the same screen reading and input as an MCP server, without Electron.
-
-Everything in the app executes through the Claude Code CLI — there is no direct API integration and no API key.
+Rubber Duckie (package name: `rubber-duckie`) — a macOS plugin that gives Claude or Codex the real mouse and keyboard, and describes the screen as text (Accessibility tree) instead of screenshots or video. It is a stdio MCP server in plain Node plus a small native addon. No Electron, no API key.
 
 ## Commands
 
 ```bash
-yarn dev              # Electron app with hot reload
-yarn build            # Typecheck + electron-vite build
-yarn build:mac        # macOS distributable
-yarn test             # vitest run (tests/ — single file: yarn vitest run tests/scheduler.test.ts)
+yarn test             # vitest run (tests/ — single file: yarn vitest run tests/mcp-feed.test.ts)
 yarn lint             # ESLint with cache
-yarn typecheck        # typecheck:node + typecheck:web
-yarn typecheck:mcp    # mcp/ only
+yarn typecheck        # mcp/
+yarn mcp:build        # compile mcp/ to out/mcp (what scripts/mcp-*.mjs run)
+yarn native:build     # rebuild native/build/Release
 yarn plugin:build     # rebuild plugin/server after any change in mcp/ or native/ (output is committed)
+node scripts/mcp-smoke.mjs   # read-only check against the real screen
 ```
 
 Use **yarn**, not npm.
 
 ## Architecture
 
-- `src/main/index.ts` — lean bootstrap: dotenv (`.dev.vars` then `.env`), windows, tray, runtime, IPC, startup gate.
-- `src/main/app/` — hidden main window + `broadcast()` (windows.ts), scheduler/automation singletons (runtime.ts), tray + menu (tray.ts).
-- `src/main/ipc/` — all `ipcMain` handlers, one module per domain (claude, onboarding, tasks, computer, integrations, logs, chat, misc).
-- `src/main/claude/` — CLI plumbing: `bin.ts` (PATH-safe binary resolution — GUI apps miss `~/.local/bin`; every spawn must use `claudeBin()` + `spawnEnv()`), `check.ts`/`status.ts` (install + `claude auth status --json`), `login.ts` (in-app `claude auth login`), `install.ts` (in-app `curl | bash` installer), `runner.ts` (detached scheduled runs, stream-json logs), `enhance.ts`, `terminal.ts`.
-- `src/main/onboarding/` — standalone liquid-glass onboarding window + macOS permission checks (Accessibility via the native addon; deep-links to System Settings panes).
-- `src/main/computer/` — the perceive→act loop (`loop.ts` orchestrator + split modules), glass HUD windows (`overlay.ts` barrel over `hud/`), native addon wrapper (`native.ts`).
-- `src/main/agents/` — `AgentScheduler` (barrel `scheduler.ts` over scheduler-core/run-lifecycle/session-runs/…), persistence to `agents.json`.
-- `src/main/integrations/`, `src/main/automations/` — provider OAuth/tasks + Autopilot engine.
-- `src/preload/` — `api.ts` (the whole `window.api` surface) + `index.ts` bridge; types in `index.d.ts`.
-- `src/renderer/src/` — React 19, plain co-located CSS (no Tailwind). `main.tsx` routes `#onboarding` to the onboarding window; everything else renders `App`. The main timeline window currently stays hidden — the duckie panel and onboarding window are the visible surfaces.
-- `src/shared/` — types + parsers shared by main/renderer (stream-log, run-report, schedule, claude, permissions, computer).
-- `native/src/` — `mac_input.mm` (AX capture, CGEvent input, accessibility checks) and `glass_sidebar.mm` (`NSGlassEffectView` panels). Build output in `native/build/` is gitignored.
-
-- `mcp/` — the MCP server (plain Node, no Electron): step language (`steps.ts`), step runner and its typing guards (`runner.ts`), text feed (`feed.ts`, `format.ts`, `slim.ts`), live mode (`live.ts`, not in the plugin).
+- `mcp/` — the MCP server: step language (`steps.ts`), step runner and its typing guards (`runner.ts`), text feed (`feed.ts`, `format.ts`, `slim.ts`), live mode (`live.ts`, not in the plugin).
+- `native/src/` — `mac_input.mm` (AX capture, CGEvent input, accessibility checks) and `pointer_overlay.m` (click-through helper that draws the arrow, circles, captions and cursor). Build output in `native/build/` is gitignored.
 - `plugin/` — what people install. Codex reads `plugin.json` + `mcp.json`, Claude reads `.claude-plugin/plugin.json` + `.mcp.json`; keep the versions equal, also in `mcp/server.ts`. `server/start.sh` finds Node, because apps opened from the Dock get a bare PATH. Marketplaces: `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`.
-
-## Startup / onboarding flow
-
-On launch: Accessibility granted + onboarding previously completed → show the duckie immediately, then background-verify the Claude CLI (signed out/uninstalled reopens onboarding). Otherwise the centered glass onboarding window runs: permissions → install (in-app installer) → sign in → test ping → duckie.
-
-Dev simulation without touching real state: `DUCKIE_FAKE_CLAUDE=missing|logged-out`, `DUCKIE_FAKE_PERMS=denied` (see `.dev.vars.example`).
-
-## Config & environment
-
-- Secrets/env: `.dev.vars` (gitignored; `.env` still read as fallback). Template: `.dev.vars.example`.
-- Runtime config `userData/config.json`; tasks `userData/agents.json`; run logs `userData/task-runs/`.
-- Computer-use knobs: `DUCKIE_COMPUTER_MODEL`, `DUCKIE_COMPUTER_ESCALATE_MODEL`, `DUCKIE_COMPUTER_EFFORT`, `DUCKIE_COMPUTER_DEBUG=1`.
+- `scripts/` — `build-plugin.mjs`, plus the live eval, comparison and smoke scripts (`mcp-*.mjs`). All but the smoke test drive the real mouse and keyboard.
+- `bench/` + `PLAN.md` — raw benchmark rows, and the numbers and next steps drawn from them.
 
 ## Code style
 
 - Prettier: single quotes, no semicolons, 100 char width, no trailing commas. 2-space indent, LF.
-- Keep files small (~120 lines) and split by responsibility; original paths stay as barrels so imports never break.
+- Keep files small (~120 lines) and split by responsibility.
 - Comments only for non-obvious constraints (macOS gotchas, GC workarounds) — no narration.
