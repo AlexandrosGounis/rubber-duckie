@@ -32,4 +32,5 @@ Use **yarn**, not npm.
 
 - Prettier: single quotes, no semicolons, 100 char width, no trailing commas. 2-space indent, LF.
 - Keep files small (~120 lines) and split by responsibility.
-- Comments only for non-obvious constraints (macOS gotchas, GC workarounds) — no narration.
+- Comments: one short header at the top of a file, nothing below it.
+- Types: no `any`, casts or `!`. Model variants as unions (`Step`, `Action`) and annotate parsed JSON.

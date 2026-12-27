@@ -4,13 +4,14 @@
 // first use. When this process ends it goes too, once its last message is gone.
 import { spawn, type ChildProcess } from 'child_process'
 import { join } from 'path'
+import type { Rect } from './native'
 
-export interface Rect {
-  x: number
-  y: number
-  w: number
-  h: number
-}
+export type Shape = 'arrow' | 'circle'
+
+type Command =
+  | (Partial<Rect> & { cmd: 'show'; shape: Shape; text?: string; ms: number })
+  | { cmd: 'hide'; marks?: boolean }
+  | { cmd: 'cursor'; ms: number }
 
 const HELPER =
   process.env.DUCKIE_POINTER || join(__dirname, '../../native/build/Release/pointer_overlay')
@@ -18,16 +19,14 @@ const HELPER =
 let child: ChildProcess | null = null
 let visible = false
 
-function send(msg: object): boolean {
+function send(command: Command): boolean {
   if (!child || child.exitCode != null || !child.stdin?.writable) {
     child = spawn(HELPER, [], { stdio: ['pipe', 'ignore', 'ignore'] })
     child.on('error', () => (child = null))
     child.stdin?.on('error', () => (child = null))
   }
-  return child.stdin?.write(JSON.stringify(msg) + '\n') ?? false
+  return child.stdin?.write(JSON.stringify(command) + '\n') ?? false
 }
-
-export type Shape = 'arrow' | 'circle'
 
 export function showPointer(
   rect: Rect | null,
@@ -40,14 +39,11 @@ export function showPointer(
   return send({ cmd: 'show', ...rect, shape, text, ms })
 }
 
-// Each call extends the purple pointer; it reverts by itself when the calls
-// stop, so a crashed or idle agent never leaves the cursor changed.
 export function aiCursor(ms: number): void {
   if (process.env.DUCKIE_CURSOR === '0') return
   send({ cmd: 'cursor', ms })
 }
 
-/** What was marked is about to change; the caption can stay. */
 export function hideMarks(): void {
   if (visible) send({ cmd: 'hide', marks: true })
 }

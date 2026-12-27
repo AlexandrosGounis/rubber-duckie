@@ -2,8 +2,7 @@
 // is complete. What changed on screen is sent back without being asked for.
 import { syncMouse } from './actions'
 import { isDirty } from './execute'
-import { emit, lastSnapshot, logCall } from './feed'
-import { headerOf } from './format'
+import { emit, lastSnapshot, lastState, logCall } from './feed'
 import { mac } from './native'
 import { showMessage } from './message'
 import { aiCursor, hideMarks } from './pointer'
@@ -29,9 +28,7 @@ Never buy, pay, send, post, delete or change settings unless the user asked for 
 export interface LiveOptions {
   model?: string
   effort?: string
-  /** Puts a question to the user. Without it a question ends the run. */
   onAsk?: (question: string) => Promise<string>
-  /** Called with every line, as it runs. */
   onLine?: (line: string, error?: string | null) => void
 }
 
@@ -39,7 +36,6 @@ export async function live(task: string, o: LiveOptions = {}): Promise<string> {
   const session = new Session(o.model ?? 'claude-haiku-5-5', o.effort ?? 'low', SYSTEM)
   syncMouse()
   setLive(true)
-  // Whatever is in a terminal is not part of the task, and may be private.
   const front = mac.frontmostApp()
   const screen = TERMINAL.test(front) ? `${front} (not shown)` : emit(mac.capture(), true).text
   let input = `Task: ${task}\n\nScreen now:\n${screen}`
@@ -49,7 +45,7 @@ export async function live(task: string, o: LiveOptions = {}): Promise<string> {
       let looks: string[] = []
       const seen: string[] = []
       let failed = ''
-      let answer: string[] | undefined
+      const answer: string[] = []
       let question = ''
       let acted = false
       const see = async (): Promise<void> => {
@@ -63,15 +59,14 @@ export async function live(task: string, o: LiveOptions = {}): Promise<string> {
       }
       const run = async (line: string, wrote: number): Promise<void> => {
         if (failed || question) return
-        if (answer) return void answer.push(line)
+        if (answer.length) return void answer.push(line)
         const [, verb, rest] = /^\s*(\w+)\s*(.*)$/.exec(line) ?? [line, '', '']
-        if (verb === 'done') return void (answer = [rest])
+        if (verb === 'done') return void answer.push(rest)
         if (verb === 'ask') return void (question = rest)
         if (verb === 'look') return void (looks.push(rest), o.onLine?.(line))
         const steps = parseSteps(line)
         if (typeof steps === 'string') return void (failed = steps)
         if (steps.some(isDirty)) {
-          // Read this page before leaving it.
           if (looks.length) await see()
           acted = true
           hideMarks()
@@ -93,10 +88,8 @@ export async function live(task: string, o: LiveOptions = {}): Promise<string> {
       await queue
       if (error) return `stopped: ${error}`
       if (runner.paused) return 'stopped: you took the mouse'
-      // An answer written before its own steps had run is a guess.
-      if (answer && !acted && !failed) {
-        const text = (answer as string[]).join('\n')
-        // On screen the circles carry the detail; the full answer is returned.
+      if (answer.length && !acted && !failed) {
+        const text = answer.join('\n')
         showMessage(null, /^.*?[.!?](?=\s+[A-Z]|$)/s.exec(text)?.[0] ?? text)
         return text
       }
@@ -108,7 +101,7 @@ export async function live(task: string, o: LiveOptions = {}): Promise<string> {
         continue
       }
       await see()
-      input = [failed, seen.join('\n\n') || headerOf(lastSnapshot()!)].filter(Boolean).join('\n')
+      input = [failed, seen.join('\n\n') || lastState()?.header].filter(Boolean).join('\n')
     }
     return `stopped after ${MAX_TURNS} turns`
   } finally {

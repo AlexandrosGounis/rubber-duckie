@@ -1,6 +1,7 @@
 // Guidance for the person at the screen, not an action: nothing is clicked
 // and no state is captured, so it costs one pipe write.
-import { hidePointer, showPointer, type Rect, type Shape } from './pointer'
+import type { Rect } from './native'
+import { hidePointer, showPointer, type Shape } from './pointer'
 
 const POINT_MS = 120_000
 const CAPTION_MS = 120_000
@@ -9,9 +10,8 @@ const MAX_MS = 600_000
 const fits = (s: string, max: number): string =>
   s.length <= max ? s : `${s.slice(0, max).replace(/\s+\S*$/, '')}…`
 
-/** `text` may start with how long to stay up, e.g. "120s Type your password". */
 export function showMessage(rect: Rect | null, text = '', shape?: Shape): string | null {
-  const [, seconds, words] = /^(?:(\d+)s\b\s*)?([\s\S]*)$/.exec(text)!
+  const [, seconds, words] = /^(?:(\d+)s\b\s*)?([\s\S]*)$/.exec(text) ?? ['', '', text]
   if (!rect && !words) {
     hidePointer()
     return null

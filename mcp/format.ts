@@ -9,16 +9,13 @@ export interface Item {
 
 const MAX_LABEL = 80
 const MAX_TEXT = 140
-// A page of short rows without markers must not become one endless line.
 const MAX_RUN = 240
-// About 700 tokens, half of one 1366x768 screenshot.
 const MAX_CHARS = 2000
 
 const FIELDS = new Set(['AXTextField', 'AXTextArea', 'AXComboBox', 'AXSearchField'])
 const TOGGLES = new Set(['AXCheckBox', 'AXRadioButton', 'AXSwitch', 'AXToggle'])
 const MENUS = new Set(['AXPopUpButton', 'AXMenuButton'])
 
-// Icon fonts put private-use characters in labels.
 const flat = (s: string): string => s.replace(/[\s\p{Co}]+/gu, ' ').trim()
 const cut = (s: string, max: number): string => (s.length > max ? s.slice(0, max - 1) + '…' : s)
 const isOn = (el: UIElement): boolean => el.selected || /^(1|true|on)$/i.test(el.value ?? '')
@@ -26,11 +23,9 @@ const isOn = (el: UIElement): boolean => el.selected || /^(1|true|on)$/i.test(el
 export function label(el: UIElement, max = MAX_LABEL): string {
   const r = el.role ?? ''
   const name = cut(flat(el.name ?? ''), max)
-  // Constants such as AXDescendingSortDirection are not meant for reading.
   const value = el.value && !/^AX[A-Z]/.test(el.value) ? cut(flat(el.value), max) : ''
   let s = name
   if (FIELDS.has(r)) {
-    // An unnamed field reports its kind, "search text field", as its name.
     const named = !/^(search )?text (field|area|entry area)$/.test(name)
     s = `field ${named ? name : cut(flat(el.placeholder ?? ''), max)}${value ? ` = ${value}` : ''}`
   } else if (TOGGLES.has(r)) s = `[${isOn(el) ? 'x' : ' '}] ${name}`
@@ -51,19 +46,15 @@ export function headerOf(snap: UISnapshot): string {
   return [app, window && cut(window, MAX_LABEL), cut(url, 120)].filter(Boolean).join(' | ')
 }
 
-/** Rank of plain text, which has no id of its own. */
 export const PROSE = 3
 
 export interface Line {
   text: string
-  /** Lower is more useful; what a tight budget keeps first. */
   rank: number
   els: UIElement[]
 }
 
 const MARKER = /^(\d+\.|[•·–-])$/
-// Wrapped lines of one paragraph touch; table rows don't, and a list item
-// starts with its marker. Out of view there is only the order to go by.
 const continues = (prev: UIElement, el: UIElement): boolean => {
   if (sameRow(prev, el)) return true
   if (!prev.web || MARKER.test(el.name ?? '')) return false
@@ -71,9 +62,6 @@ const continues = (prev: UIElement, el: UIElement): boolean => {
   return el.cy - el.h / 2 - (prev.cy + prev.h / 2) < Math.min(prev.h, el.h) * 0.4
 }
 
-// Prose arrives as one element per font run and link ("the", "free", ","),
-// so neighbours on a row are joined into one line without ids. A link inside
-// prose stays clickable by its words.
 export function toLines(items: Item[], max = MAX_LABEL): Line[] {
   const lines: Line[] = []
   let run: UIElement[] = []
@@ -113,9 +101,7 @@ export function toLines(items: Item[], max = MAX_LABEL): Line[] {
   return lines
 }
 
-// Fills the budget with the most useful kinds first, printed in screen order.
 export function fit(all: Line[], budget = MAX_CHARS): string[] {
-  // Whoever asks for everything wants to read it.
   const max = budget > MAX_CHARS ? budget : MAX_TEXT
   const lines = all.map((l) => ({ ...l, text: cut(l.text, max) }))
   const keep = new Set<Line>()

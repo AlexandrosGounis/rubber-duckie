@@ -33,9 +33,6 @@ static const CGFloat kGap = 5, kDX = 62, kDY = 40, kPadX = 11, kPadY = 6, kBounc
 @implementation PointerView
 - (BOOL)isFlipped { return YES; }
 
-// The arrow comes from the upper left and stops just short of the target's
-// top-left corner, so it never covers the element. It switches to the right
-// side or to below only when the screen edge leaves no room.
 - (void)layoutArrow:(NSPoint *)tip tail:(NSPoint *)tail label:(NSRect *)label attrs:(NSDictionary *)attrs {
   NSRect b = self.bounds, t = self.target;
   NSSize ts = self.text.length ? [self.text sizeWithAttributes:attrs] : NSZeroSize;
@@ -65,8 +62,6 @@ static const CGFloat kGap = 5, kDX = 62, kDY = 40, kPadX = 11, kPadY = 6, kBounc
   [self.text drawInRect:NSInsetRect(label, kPadX, kPadY) withAttributes:attrs];
 }
 
-// Commentary with no target: a red banner low on the screen, out of the way
-// of most content, wrapped to at most 60% of the width.
 - (void)drawCaption {
   NSDictionary *attrs = @{
     NSFontAttributeName : [NSFont systemFontOfSize:18 weight:NSFontWeightSemibold],
@@ -78,7 +73,6 @@ static const CGFloat kGap = 5, kDX = 62, kDY = 40, kPadX = 11, kPadY = 6, kBounc
                                       options:NSStringDrawingUsesLineFragmentOrigin
                                    attributes:attrs];
   CGFloat w = ceil(ts.size.width) + 2 * kPadX + 8, h = ceil(ts.size.height) + 2 * kPadY + 6;
-  // Low on the screen, unless that would cover something that is marked.
   CGFloat ys[] = {NSMaxY(b) - h - 96, NSMaxY(b) - h - 14, NSMinY(b) + 44};
   NSRect label = NSZeroRect;
   for (int i = 0; i < 3; i++) {
@@ -91,8 +85,6 @@ static const CGFloat kGap = 5, kDX = 62, kDY = 40, kPadX = 11, kPadY = 6, kBounc
   [self drawPill:label attrs:attrs];
 }
 
-// A capsule rather than an ellipse: around a wide row an ellipse would have to
-// reach far past both ends. The label sits beside it, where it hides least.
 - (void)drawCircle:(NSDictionary *)attrs {
   NSRect b = NSInsetRect(self.bounds, 6, 6);
   NSRect r = NSIntersectionRect(NSInsetRect(self.target, -10, -8), b);
@@ -150,7 +142,6 @@ static const CGFloat kGap = 5, kDX = 62, kDY = 40, kPadX = 11, kPadY = 6, kBounc
   }
   arrow.lineCapStyle = NSLineCapStyleRound;
   arrow.lineJoinStyle = NSLineJoinStyleRound;
-  // White casing keeps the arrow readable on red or dark backgrounds.
   [NSColor.whiteColor setStroke];
   arrow.lineWidth = 9;
   [arrow stroke];
@@ -162,8 +153,6 @@ static const CGFloat kGap = 5, kDX = 62, kDY = 40, kPadX = 11, kPadY = 6, kBounc
 }
 @end
 
-// Stand-in pointer shown while the agent drives the mouse. The system cursor
-// is hidden for that time; both come back on their own if this process dies.
 @interface CursorView : NSView
 @end
 @implementation CursorView
@@ -214,16 +203,12 @@ extern CGError CGSSetConnectionProperty(CGSConnectionID cid, CGSConnectionID tar
   [self.view setNeedsDisplay:YES];
 }
 
-// Whoever started us is gone. The answer it left on screen may stay.
 - (void)orphan {
   [self cursorOff];
   self.orphaned = YES;
   if (!self.window.isVisible) exit(0);
 }
 
-// The person acted, so the message has done its job. Events we synthesize
-// ourselves carry a source pid and are ignored, as is anything within the
-// first moments after the message appears.
 - (void)watchUser {
   NSEventMask mask = NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskKeyDown | NSEventMaskScrollWheel;
   [NSEvent addGlobalMonitorForEventsMatchingMask:mask handler:^(NSEvent *e) {
@@ -263,7 +248,6 @@ extern CGError CGSSetConnectionProperty(CGSConnectionID cid, CGSConnectionID tar
         : (NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorStationary |
            NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorIgnoresCycle);
     self.cursorWindow.contentView = [[CursorView alloc] initWithFrame:NSMakeRect(0, 0, 20, 26)];
-    // Without this a background process cannot hide the cursor at all.
     CGSConnectionID cid = CGSMainConnectionID();
     CGSSetConnectionProperty(cid, cid, CFSTR("SetsCursorInBackground"), kCFBooleanTrue);
   }
@@ -308,7 +292,6 @@ extern CGError CGSSetConnectionProperty(CGSConnectionID cid, CGSConnectionID tar
     self.window.contentView = self.view;
     self.view.marks = [NSMutableArray array];
     [self watchUser];
-    // One left over from an earlier run gives way to this one.
     NSDistributedNotificationCenter *center = NSDistributedNotificationCenter.defaultCenter;
     NSString *me = [NSString stringWithFormat:@"%d", getpid()];
     [center postNotificationName:@"duckie.overlay" object:me userInfo:nil deliverImmediately:YES];
@@ -318,7 +301,6 @@ extern CGError CGSSetConnectionProperty(CGSConnectionID cid, CGSConnectionID tar
   }
   self.shownAt = NSProcessInfo.processInfo.systemUptime;
   [self.window setFrame:f display:NO];
-  // Global top-left points → this screen's flipped view space.
   NSString *text = [m[@"text"] isKindOfClass:NSString.class] ? m[@"text"] : @"";
   if (caption) self.view.captionText = text;
   else [self.view.marks addObject:@{
@@ -330,8 +312,6 @@ extern CGError CGSSetConnectionProperty(CGSConnectionID cid, CGSConnectionID tar
   [self.view displayIfNeeded];
   [self.window orderFrontRegardless];
 
-  // A small nudge toward the target; runs on the render server, not here. It
-  // moves the whole layer, so only for an arrow that has the screen to itself.
   BOOL still = caption || self.view.marks.count > 1 || self.view.captionText.length || [m[@"shape"] isEqual:@"circle"];
   CALayer *layer = self.view.layer;
   [layer removeAllAnimations];

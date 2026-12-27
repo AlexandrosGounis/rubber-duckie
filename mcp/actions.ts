@@ -1,53 +1,36 @@
-import { mac } from './native'
+import { mac, type Point } from './native'
 import { lastSnapshot } from './feed'
 import { sleep } from './settle'
 import { openUrl } from './tabs'
 
-export interface Action {
-  action:
-    | 'click'
-    | 'move_mouse'
-    | 'drag'
-    | 'scroll'
-    | 'type_text'
-    | 'press_key'
-    | 'activate_app'
-    | 'wait'
-  x?: number
-  y?: number
-  to_x?: number
-  to_y?: number
-  hold_ms?: number
-  button?: 'left' | 'right'
-  count?: number
-  direction?: 'up' | 'down' | 'left' | 'right'
-  amount?: number
-  text?: string
-  key?: string
-  modifiers?: string[]
-  name?: string
-  ms?: number
-}
+export type Button = 'left' | 'right'
+export type Direction = 'up' | 'down' | 'left' | 'right'
+
+type At = Partial<Point>
+
+export type Action =
+  | (At & { action: 'click'; button?: Button; count?: number })
+  | (At & { action: 'move_mouse' })
+  | (At & { action: 'drag'; to_x?: number; to_y?: number; hold_ms?: number })
+  | (At & { action: 'scroll'; direction: Direction; amount?: number })
+  | { action: 'type_text'; text: string }
+  | { action: 'press_key'; key: string; modifiers?: string[] }
+  | { action: 'activate_app'; name: string }
+  | { action: 'wait'; ms?: number }
 
 export interface ActionResult {
   ok: boolean
   result: string
-  /** Whether the UI is expected to change, i.e. the settle should wait for it. */
   dirty: boolean
-  /** Head start before the adaptive settle begins polling. */
   settleMs: number
 }
 
 const TAKEOVER_PX = 12
 const MAX_WAIT_MS = 5000
 const MAX_HOLD_MS = 10000
-// The settle loop waits for the tree to change and keystrokes wait for
-// focus, so this is only a head start.
 const ACTIVATE_SETTLE_MS = 250
 
-// Where our last synthetic action left the pointer. If the real pointer is
-// somewhere else, the user grabbed the mouse and we must not act blind.
-let expected: { x: number; y: number } | null = null
+let expected: Point | null = null
 
 export function userTookOver(): boolean {
   if (!expected) return false
@@ -62,11 +45,8 @@ export function syncMouse(): void {
 const fail = (result: string): ActionResult => ({ ok: false, result, dirty: false, settleMs: 0 })
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
 
-type Point = { x: number; y: number }
-
 function pointOf(x?: number, y?: number): Point | null {
   if (x == null || y == null) return null
-  // Secondary displays can sit at negative coordinates.
   const snap = lastSnapshot()
   const b = snap?.bounds ?? {
     x: 0,
@@ -80,7 +60,6 @@ function pointOf(x?: number, y?: number): Point | null {
   }
 }
 
-// A short eased glide, not a warp: hover states and menus need real motion.
 async function glide(tx: number, ty: number): Promise<void> {
   const s = mac.getMousePos()
   const dist = Math.hypot(tx - s.x, ty - s.y)
@@ -95,8 +74,6 @@ async function glide(tx: number, ty: number): Promise<void> {
   expected = { x: tx, y: ty }
 }
 
-// Press, hold, travel with the button down, release. With no destination it
-// is a press-and-hold in place.
 async function drag(from: Point, to: Point, holdMs: number): Promise<void> {
   await glide(from.x, from.y)
   await sleep(60)
@@ -110,7 +87,6 @@ async function drag(from: Point, to: Point, holdMs: number): Promise<void> {
       mac.dragMouse(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t)
       await sleep(12)
     }
-    // Drop targets only arm after the pointer rests on them.
     if (steps) await sleep(120)
   } finally {
     mac.mouseButton(false)
@@ -119,7 +95,8 @@ async function drag(from: Point, to: Point, holdMs: number): Promise<void> {
 }
 
 export async function perform(a: Action): Promise<ActionResult> {
-  const p = pointOf(a.x, a.y)
+  const requested: string = a.action
+  const p = 'x' in a ? pointOf(a.x, a.y) : null
   const at = p ? ` (${p.x},${p.y})` : ''
   switch (a.action) {
     case 'move_mouse': {
@@ -149,7 +126,6 @@ export async function perform(a: Action): Promise<ActionResult> {
     case 'scroll': {
       if (p) await glide(p.x, p.y)
       const n = clamp(Math.round(a.amount ?? 400), 1, 5000)
-      // CGEvent wheel deltas: positive moves content down/right (scrolls up/left).
       const dy = a.direction === 'up' ? n : a.direction === 'down' ? -n : 0
       const dx = a.direction === 'left' ? n : a.direction === 'right' ? -n : 0
       if (!dx && !dy) return fail('scroll needs direction')
@@ -182,6 +158,6 @@ export async function perform(a: Action): Promise<ActionResult> {
       return { ok: true, result: `waited ${ms}ms`, dirty: false, settleMs: 0 }
     }
     default:
-      return fail(`unknown action "${String((a as Action).action)}"`)
+      return fail(`unknown action "${requested}"`)
   }
 }

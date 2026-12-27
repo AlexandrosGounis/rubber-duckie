@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const screen = vi.hoisted(() => ({ front: 'Finder', typed: [] as string[] }))
+interface Screen {
+  front: string
+  typed: string[]
+}
+
+const screen = vi.hoisted((): Screen => ({ front: 'Finder', typed: [] }))
 vi.mock('../mcp/native', () => {
   const capture = (): object => ({
     frontmostApp: screen.front,
@@ -21,7 +26,7 @@ vi.mock('../mcp/native', () => {
 
 import { emit } from '../mcp/feed'
 import { mac } from '../mcp/native'
-import { parseSteps, type Step } from '../mcp/steps'
+import { parseSteps } from '../mcp/steps'
 
 describe('typing only where the agent is working', () => {
   let run: (script: string) => Promise<string | null>
@@ -32,7 +37,9 @@ describe('typing only where the agent is working', () => {
     const { Runner } = await import('../mcp/runner')
     const runner = new Runner()
     run = async (script) => {
-      for (const s of parseSteps(script) as Step[]) {
+      const steps = parseSteps(script)
+      if (typeof steps === 'string') return steps
+      for (const s of steps) {
         const error = await runner.step(s)
         if (error) return error
       }

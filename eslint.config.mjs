@@ -10,6 +10,7 @@ export default tseslint.config(
   {
     languageOptions: { globals: globals.node },
     rules: {
+      '@typescript-eslint/no-non-null-assertion': 'error',
       '@typescript-eslint/explicit-function-return-type': ['error', { allowExpressions: true }]
     }
   },

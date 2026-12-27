@@ -81,4 +81,4 @@ _No API keys needed, Rubber Duckie runs inside the Claude or Codex you already u
 
 ## License
 
-MIT
+[MIT](LICENSE), © 2026 Alexandros Gounis

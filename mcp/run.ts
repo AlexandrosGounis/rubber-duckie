@@ -1,4 +1,5 @@
 // Executes steps and answers with the next piece of the text feed.
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { mac } from './native'
 import { syncMouse } from './actions'
 import { emit, lastSnapshot, logCall, markTold, remember, toldHeader } from './feed'
@@ -12,18 +13,12 @@ import { itemsOf } from './state'
 import { noteTab } from './tabs'
 import { isMessage, parseSteps } from './steps'
 
-export interface ToolResult {
-  [key: string]: unknown
-  content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[]
-  isError?: boolean
-}
-export const text = (t: string, isError = false): ToolResult => ({
+export const text = (t: string, isError = false): CallToolResult => ({
   content: [{ type: 'text', text: t }],
   isError
 })
 
 const EVERYTHING = 40_000
-// How long the purple pointer outlives the last action.
 const AI_CURSOR_MS = 2500
 const NO_AX =
   'Accessibility permission is missing. Grant it to the app that launched this server ' +
@@ -37,14 +32,13 @@ export async function report(pending: Pending, look?: string): Promise<string> {
   remember(snap)
   const hits = await lookFor(look, pending.dirty, pending.mayNavigate)
   if (!hits.length) return `no match for "${look}"\n${emit(mac.capture(), true).text}`
-  // The url tells the model whether the answer came from the right page.
-  const now = headerOf(lastSnapshot()!)
+  const now = headerOf(lastSnapshot() ?? snap)
   const known = now === toldHeader()
   markTold()
   return (known ? hits : [now, ...hits]).join('\n')
 }
 
-export async function act(script: string, look?: string): Promise<ToolResult> {
+export async function act(script: string, look?: string): Promise<CallToolResult> {
   const t0 = Date.now()
   if (!mac.hasAccessibility()) return text(NO_AX, true)
   const steps = parseSteps(script)
@@ -82,14 +76,13 @@ export async function act(script: string, look?: string): Promise<ToolResult> {
   return text(failed + body, !!failed && !paused)
 }
 
-export async function look(query?: string, app?: string): Promise<ToolResult> {
+export async function look(query?: string, app?: string): Promise<CallToolResult> {
   const t0 = Date.now()
   if (!mac.hasAccessibility()) return text(NO_AX, true)
   let body: string
   if (app) {
     const snap = mac.captureApp(app)
     if (snap.error) return text(`cannot read "${app}": ${snap.error}`, true)
-    // No ids: they only resolve in the frontmost app.
     body = outline(
       snap,
       slim(snap).map((el) => ({ id: 0, el })),

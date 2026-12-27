@@ -1,5 +1,5 @@
 /**
- * Native macOS input + accessibility addon for Nous "computer use".
+ * Native macOS input + accessibility addon for Rubber Duckie.
  *
  * Two responsibilities, both via first-party macOS APIs (no robotjs/koffi):
  *
@@ -22,15 +22,6 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <napi.h>
 
-// ── AX attribute helpers ─────────────────────────────────────────────
-//
-// Attribute reads are one IPC round-trip each, and big web pages have tens of
-// thousands of nodes. All per-node reads therefore go through ONE batched
-// AXUIElementCopyMultipleAttributeValues call (~8x fewer round-trips), and the
-// coercion helpers below operate on the already-fetched CFTypeRefs.
-
-// A batched read returns kCFNull / AXError markers for attributes an element
-// doesn't have — treat those as "no value".
 static BOOL axIsMissing(CFTypeRef v) {
   if (!v || v == kCFNull) return YES;
   return CFGetTypeID(v) == AXValueGetTypeID() &&
@@ -69,8 +60,6 @@ static BOOL sizeFromAX(CFTypeRef val, CGSize *out) {
   return NO;
 }
 
-// One-off (non-batched) read for the handful of top-level lookups (window
-// title, web-area URL).
 static NSString *axCopyString(AXUIElementRef el, CFStringRef attr) {
   CFTypeRef val = NULL;
   if (AXUIElementCopyAttributeValue(el, attr, &val) != kAXErrorSuccess || !val) return nil;
@@ -79,15 +68,10 @@ static NSString *axCopyString(AXUIElementRef el, CFStringRef attr) {
   return out;
 }
 
-// Non-zero while a caller asked for full text (captureUI's 3rd argument):
-// overrides every per-attribute cap so long labels can be read in full.
 static NSUInteger gMaxText = 0;
 
-// Set while a caller searches a whole document (captureUI's 4th argument):
-// keeps labelled elements that are scrolled out of view, marked "off".
 static BOOL gOffscreen = NO;
 
-// Set while scrollToElement looks for one element of an earlier capture.
 static NSString *gRevealKey = nil;
 static BOOL gRevealed = NO;
 
@@ -120,7 +104,6 @@ static BOOL isInteractableRole(NSString *role, NSString *subrole) {
   return NO;
 }
 
-// Index layout of the single batched attribute fetch per node.
 enum {
   A_ROLE, A_SUBROLE, A_TITLE, A_DESC, A_VALUE, A_ROLEDESC,
   A_POS, A_SIZE, A_PLACEHOLDER, A_ENABLED, A_FOCUSED, A_SELECTED, A_CHILDREN,
@@ -132,19 +115,8 @@ typedef struct {
   int visitCap;
 } WalkBudget;
 
-// Background document windows of the app being walked. Their contents are
-// not on top, and a second browser window would otherwise fill the element
-// budget with a page the user isn't looking at.
 static CFMutableArrayRef gSkipWindows = NULL;
 
-// Recursive walk: appends interactable / labelled elements (with geometry) to
-// `out`. Bounded by element cap, depth, and a shared node-visit ceiling.
-// `seen` dedupes elements reached via more than one path (e.g. AXChildren and
-// the explicit menu-bar attribute both surface the menu items).
-// When `deferWebAreas` is non-nil, AXWebArea subtrees are NOT walked inline —
-// they're collected so the caller can walk page content with its own (larger)
-// element budget after the app chrome. Otherwise a busy toolbar + menu bar
-// would eat the whole cap before a single page link makes it in.
 static void walkAX(AXUIElementRef el, NSMutableArray *out, NSMutableSet *seen, int depth,
                    int maxDepth, int maxElements, WalkBudget *budget, CGRect screen,
                    NSMutableArray *deferWebAreas) {
@@ -192,24 +164,16 @@ static void walkAX(AXUIElementRef el, NSMutableArray *out, NSMutableSet *seen, i
   BOOL located = pointFromAX(AXV(A_POS), &pos) && sizeFromAX(AXV(A_SIZE), &sz);
   BOOL hasGeom = located && sz.width > 1 && sz.height > 1;
 
-  // Prefer real content (title → description → value); fall back to the
-  // generic role description ("button", "text") only when nothing else exists.
   NSString *name = title ?: desc ?: value;
   BOOL hasText = (name != nil) || (placeholder != nil);
   BOOL interactable = isInteractableRole(role, subrole);
 
-  // On-screen check keeps offscreen / zero-area cruft out of the snapshot.
-  // `screen` is narrowed by every scroll area on the way down: AX keeps
-  // reporting a position for what is scrolled out of a window, and clicking
-  // there would hit whatever app is behind it.
   CGRect frame = located ? CGRectMake(pos.x, pos.y, sz.width, sz.height) : CGRectNull;
   CGRect visible = CGRectIntersection(screen, frame);
   BOOL onScreen = hasGeom && !CGRectIsNull(visible) && visible.size.width > 1 && visible.size.height > 1;
   if (onScreen) frame = visible;
   if (hasGeom && [role isEqualToString:@"AXScrollArea"]) screen = visible;
 
-  // Chromium clips what is scrolled away to nothing instead of reporting where
-  // it is, so a whole-document capture can't ask for a real size.
   if ((onScreen || (gOffscreen && located && hasText)) && (interactable || hasText)) {
     long cx = llround(CGRectGetMidX(frame));
     long cy = llround(CGRectGetMidY(frame));
@@ -229,7 +193,6 @@ static void walkAX(AXUIElementRef el, NSMutableArray *out, NSMutableSet *seen, i
       if (displayName) d[@"name"] = displayName;
       if (value && ![value isEqualToString:(displayName ?: @"")]) d[@"value"] = value;
       if (placeholder) d[@"placeholder"] = placeholder;
-      // Click point = center of the visible part, ready for click().
       d[@"cx"] = @((int)cx);
       d[@"cy"] = @((int)cy);
       d[@"w"] = @((int)llround(frame.size.width));
@@ -241,13 +204,11 @@ static void walkAX(AXUIElementRef el, NSMutableArray *out, NSMutableSet *seen, i
     }
   }
 
-  // A closed menu still lists its items and the Help search field.
   if ([role isEqualToString:@"AXMenuBarItem"] && !boolFromAX(AXV(A_SELECTED), NO)) {
     CFRelease(vals);
     return;
   }
 
-  // Children came back in the same batched call — no extra round-trip.
   CFTypeRef childrenRef = AXV(A_CHILDREN);
   if (!axIsMissing(childrenRef) && CFGetTypeID(childrenRef) == CFArrayGetTypeID()) {
     CFArrayRef arr = (CFArrayRef)childrenRef;
@@ -261,7 +222,6 @@ static void walkAX(AXUIElementRef el, NSMutableArray *out, NSMutableSet *seen, i
 #undef AXV
 }
 
-// The visible part of a web area, which is walked apart from its scroll area.
 static CGRect scrollClip(AXUIElementRef webEl, CGRect screen) {
   CFTypeRef parent = NULL, posV = NULL, sizeV = NULL;
   CGPoint pos;
@@ -280,23 +240,12 @@ static CGRect scrollClip(AXUIElementRef webEl, CGRect screen) {
   return screen;
 }
 
-// Force a Chromium / Electron / AppKit app to build its full accessibility
-// tree. These apps lazily expose AX only when an assistive technology asks —
-// without this, Chrome/Slack snapshots are nearly empty (just the chrome, no
-// web/content elements). Setting these is exactly what a screen reader does.
 static void enableEnhancedAX(AXUIElementRef app) {
   if (!app) return;
   AXUIElementSetAttributeValue(app, CFSTR("AXManualAccessibility"), kCFBooleanTrue);
   AXUIElementSetAttributeValue(app, CFSTR("AXEnhancedUserInterface"), kCFBooleanTrue);
 }
 
-// Walk one application's tree plus its menu bar / windows (neither is always
-// reachable through AXChildren alone, depending on the app).
-//
-// Priority order matters: app/window chrome gets a bounded slice of the
-// element budget, then deferred web areas (page content) get everything left,
-// then the menu bar gets a token allowance. `meta`, when non-nil, receives
-// window title / page URL / web-content counts for the snapshot root.
 static void walkApp(pid_t pid, NSMutableArray *out, NSMutableSet *seen, int maxDepth,
                     int maxElements, CGRect screen, BOOL enableAX,
                     NSMutableDictionary *meta) {
@@ -313,7 +262,6 @@ static void walkApp(pid_t pid, NSMutableArray *out, NSMutableSet *seen, int maxD
   int chromeMax = (int)out.count + chromeCap;
   if (chromeMax > maxElements) chromeMax = maxElements;
 
-  // Focused window first so its chrome wins the chrome budget.
   CFTypeRef focusedWin = NULL;
   AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute, &focusedWin);
   if (focusedWin && CFGetTypeID(focusedWin) == AXUIElementGetTypeID()) {
@@ -324,8 +272,6 @@ static void walkApp(pid_t pid, NSMutableArray *out, NSMutableSet *seen, int maxD
     walkAX((AXUIElementRef)focusedWin, out, seen, 0, maxDepth, chromeMax, &budget, screen, webAreas);
   }
 
-  // Remaining windows, then the app element itself (sheets / popovers /
-  // windows omitted from AXChildren). `seen` dedupes the overlap.
   CFTypeRef windows = NULL;
   if (AXUIElementCopyAttributeValue(app, kAXWindowsAttribute, &windows) == kAXErrorSuccess &&
       windows && CFGetTypeID(windows) == CFArrayGetTypeID()) {
@@ -333,9 +279,6 @@ static void walkApp(pid_t pid, NSMutableArray *out, NSMutableSet *seen, int maxD
     for (CFIndex k = 0; k < CFArrayGetCount(arr) && (int)out.count < chromeMax; k++) {
       AXUIElementRef w = (AXUIElementRef)CFArrayGetValueAtIndex(arr, k);
       if (focusedWin && CFEqual(w, focusedWin)) continue;
-      // Another full window behind the focused one: one line, not its tree.
-      // Dialogs, popovers and menus are separate non-standard windows and
-      // still get walked.
       NSString *sub = focusedWin ? axCopyString(w, kAXSubroleAttribute) : nil;
       if ([sub isEqualToString:@"AXStandardWindow"]) {
         if (!gSkipWindows) gSkipWindows = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
@@ -362,8 +305,6 @@ static void walkApp(pid_t pid, NSMutableArray *out, NSMutableSet *seen, int maxD
   walkAX(app, out, seen, 0, maxDepth, chromeMax, &budget, screen, webAreas);
   if (gSkipWindows) CFArrayRemoveAllValues(gSkipWindows);
 
-  // Page content: the deferred web areas get all remaining element budget.
-  // Web content nests far deeper than native chrome, so allow extra depth.
   int beforeWeb = (int)out.count;
   for (id wa in webAreas) {
     AXUIElementRef webEl = (__bridge AXUIElementRef)wa;
@@ -378,14 +319,12 @@ static void walkApp(pid_t pid, NSMutableArray *out, NSMutableSet *seen, int maxD
     walkAX(webEl, out, seen, 0, maxDepth + 14, maxElements, &budget, scrollClip(webEl, screen), NULL);
     if ((int)out.count >= maxElements) break;
   }
-  // Lets the feed tell page content from the browser's own toolbar and tabs.
   for (int k = beforeWeb; k < (int)out.count; k++) out[k][@"web"] = @YES;
   if (meta) {
     meta[@"webAreas"] = @([meta[@"webAreas"] intValue] + (int)webAreas.count);
     meta[@"webEls"] = @([meta[@"webEls"] intValue] + ((int)out.count - beforeWeb));
   }
 
-  // Menu bar last, tightly capped — status items matter, full menus rarely do.
   CFTypeRef menuBar = NULL;
   if (AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute, &menuBar) == kAXErrorSuccess &&
       menuBar) {
@@ -400,8 +339,6 @@ static void walkApp(pid_t pid, NSMutableArray *out, NSMutableSet *seen, int maxD
   CFRelease(app);
 }
 
-// Exact (case-insensitive) match first, then substring either way — the model
-// may say "Chrome" for "Google Chrome" or "Brave" for "Brave Browser".
 static NSRunningApplication *runningAppForName(NSString *name) {
   NSRunningApplication *fuzzy = nil;
   for (NSRunningApplication *a in NSWorkspace.sharedWorkspace.runningApplications) {
@@ -421,14 +358,6 @@ static pid_t pidForName(NSString *name) {
   return a ? a.processIdentifier : 0;
 }
 
-// NSWorkspace.frontmostApplication is a snapshot AppKit refreshes only when
-// the main run loop spins. Electron's main loop pumps constantly, but a plain
-// CLI process (tests/harness) never does — its snapshot stays frozen at
-// launch state forever. Pump briefly in that case so the read is live.
-//
-// The process manager answers the same question directly, live and in
-// microseconds, so the 50ms pump is only the fallback. Deprecated since 10.9
-// but still the one call that is both current and loop-free.
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 static pid_t frontProcessPid(void) {
@@ -455,17 +384,11 @@ static pid_t pidForBundleId(NSString *bundleId) {
   return 0;
 }
 
-// ── Snapshot ─────────────────────────────────────────────────────────
-
 static NSString *buildSnapshot(pid_t pid, NSString *appName, int maxElements, int maxDepth,
                                BOOL includeControlCenter) {
-  // The walk allocates short-lived objects for thousands of nodes; drain them
-  // when the capture returns instead of at the end of the run-loop iteration.
   @autoreleasepool {
   CGRect mainScreen = CGDisplayBounds(CGMainDisplayID());
 
-  // Filter elements against the union of ALL displays — an element on a
-  // secondary display is still on screen and still clickable.
   CGRect bounds = mainScreen;
   CGDirectDisplayID ids[8];
   uint32_t displayCount = 0;
@@ -482,8 +405,6 @@ static NSString *buildSnapshot(pid_t pid, NSString *appName, int maxElements, in
   NSMutableDictionary *meta = [NSMutableDictionary dictionary];
   if (pid) walkApp(pid, elements, seen, maxDepth, maxElements, bounds, YES, meta);
 
-  // Control Center owns the right-hand menu-bar status items (Bluetooth,
-  // Wi-Fi, etc.) and their popovers on modern macOS.
   if (includeControlCenter && (int)elements.count < maxElements) {
     pid_t ccPid = pidForBundleId(@"com.apple.controlcenter");
     if (ccPid && ccPid != pid) walkApp(ccPid, elements, seen, maxDepth, maxElements, bounds, NO, nil);
@@ -513,7 +434,7 @@ static NSString *buildSnapshot(pid_t pid, NSString *appName, int maxElements, in
   NSData *json = [NSJSONSerialization dataWithJSONObject:root options:0 error:&err];
   if (!json) return @"{\"error\":\"serialize failed\"}";
   return [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
-  } // @autoreleasepool
+  }
 }
 
 static void clampLimits(int *maxElements, int *maxDepth) {
@@ -540,9 +461,6 @@ static Napi::Value CaptureUI(const Napi::CallbackInfo &info) {
   return Napi::String::New(env, json.UTF8String);
 }
 
-// scrollToElement(role, name, cx, cy, maxText) — bring an element from an
-// off-screen capture into view. The arguments must be exactly what that
-// capture reported; false when it is gone or its app can't scroll to it.
 static Napi::Value ScrollToElement(const Napi::CallbackInfo &info) {
   Napi::Env env = info.Env();
   if (info.Length() < 5) return Napi::Boolean::New(env, false);
@@ -565,8 +483,6 @@ static Napi::Value ScrollToElement(const Napi::CallbackInfo &info) {
   return Napi::Boolean::New(env, ok);
 }
 
-// frontmostApp() — name of the app that has keyboard focus right now.
-// Cheap enough to call before every keystroke.
 static Napi::Value FrontmostApp(const Napi::CallbackInfo &info) {
   @autoreleasepool {
     NSString *name = liveFrontmostApp().localizedName;
@@ -574,8 +490,6 @@ static Napi::Value FrontmostApp(const Napi::CallbackInfo &info) {
   }
 }
 
-// captureApp(name, maxElements?, maxDepth?) — snapshot a specific app by name
-// regardless of focus (used for diagnostics / targeting a known app).
 static Napi::Value CaptureApp(const Napi::CallbackInfo &info) {
   Napi::Env env = info.Env();
   if (info.Length() < 1 || !info[0].IsString())
@@ -588,8 +502,6 @@ static Napi::Value CaptureApp(const Napi::CallbackInfo &info) {
   if (!pid) return Napi::String::New(env, "{\"error\":\"app not running\"}");
   return Napi::String::New(env, buildSnapshot(pid, name, maxElements, maxDepth, YES).UTF8String);
 }
-
-// ── Mouse ────────────────────────────────────────────────────────────
 
 static CGPoint currentMouse() {
   CGEventRef ev = CGEventCreate(NULL);
@@ -624,17 +536,6 @@ static Napi::Value GetMousePos(const Napi::CallbackInfo &info) {
   return o;
 }
 
-// ── Cursor visibility ────────────────────────────────────────────────
-// Reference-counted at the OS level: every hide must be balanced by a show,
-// or the cursor stays gone until the process exits. The JS side guards the
-// pairing. Hiding lets the overlay's purple arrow read as the real cursor.
-//
-// CGDisplayHideCursor only affects the cursor while the calling app is
-// frontmost — useless here, since the whole point is driving OTHER apps.
-// The (private, but long-stable and widely used — Synergy/Barrier et al.)
-// CGSSetConnectionProperty "SetsCursorInBackground" lifts that restriction,
-// so the system cursor actually disappears and the overlay's purple arrow
-// becomes THE cursor.
 typedef int CGSConnectionID;
 extern "C" CGSConnectionID CGSMainConnectionID(void);
 extern "C" CGError CGSSetConnectionProperty(CGSConnectionID cid, CGSConnectionID targetCID,
@@ -648,7 +549,6 @@ static void allowBackgroundCursorControl(void) {
     CGSConnectionID cid = CGSMainConnectionID();
     CGSSetConnectionProperty(cid, cid, CFSTR("SetsCursorInBackground"), kCFBooleanTrue);
   } @catch (NSException *e) {
-    // private API unavailable — hide will only work while we're frontmost
   }
 }
 
@@ -681,7 +581,6 @@ static void postClick(CGPoint pt, BOOL right, int clickState) {
   }
 }
 
-// click(x?, y?, right?) — moves to (x,y) first when provided.
 static Napi::Value Click(const Napi::CallbackInfo &info) {
   Napi::Env env = info.Env();
   CGPoint pt = currentMouse();
@@ -708,8 +607,6 @@ static Napi::Value DoubleClick(const Napi::CallbackInfo &info) {
   return Napi::Boolean::New(env, true);
 }
 
-// mouseButton(down) — left button press or release at the pointer, for drags
-// and press-and-hold. Every press must be paired with a release.
 static Napi::Value MouseButton(const Napi::CallbackInfo &info) {
   BOOL down = info.Length() >= 1 && info[0].IsBoolean() && info[0].As<Napi::Boolean>().Value();
   CGEventRef ev = CGEventCreateMouseEvent(NULL, down ? kCGEventLeftMouseDown : kCGEventLeftMouseUp,
@@ -722,8 +619,6 @@ static Napi::Value MouseButton(const Napi::CallbackInfo &info) {
   return Napi::Boolean::New(info.Env(), ev != NULL);
 }
 
-// dragMouse(x, y) — pointer motion with the left button held. Apps ignore
-// plain mouse-moved events while a button is down.
 static Napi::Value DragMouse(const Napi::CallbackInfo &info) {
   CGPoint pt = CGPointMake(info[0].As<Napi::Number>().DoubleValue(), info[1].As<Napi::Number>().DoubleValue());
   CGWarpMouseCursorPosition(pt);
@@ -747,8 +642,6 @@ static Napi::Value Scroll(const Napi::CallbackInfo &info) {
   }
   return Napi::Boolean::New(env, true);
 }
-
-// ── Keyboard ─────────────────────────────────────────────────────────
 
 static CGKeyCode keyCodeForName(NSString *raw) {
   NSString *n = raw.lowercaseString;
@@ -790,11 +683,6 @@ static CGEventFlags flagsFromArray(const Napi::Array &mods) {
   return flags;
 }
 
-// Virtual keycodes for the modifier keys, posted as real key events so the
-// system's modifier state returns cleanly to "none" afterwards. Setting flags
-// on the main key alone (without a matching modifier key-up) leaves the
-// modifier logically stuck down — which then bleeds into typed text, e.g. a
-// later "t" becoming Cmd+T (a new browser tab). This was a real bug.
 struct ModKey {
   CGEventFlags mask;
   CGKeyCode code;
@@ -821,7 +709,6 @@ static Napi::Value PressKey(const Napi::CallbackInfo &info) {
   if (code == 0xFFFF) return Napi::Boolean::New(env, false);
   CGEventFlags flags = (info.Length() > 1 && info[1].IsArray()) ? flagsFromArray(info[1].As<Napi::Array>()) : 0;
 
-  // Press each requested modifier down (as a real key), accumulating flags.
   CGEventFlags acc = 0;
   for (const ModKey &m : kModKeys) {
     if (flags & m.mask) {
@@ -829,11 +716,9 @@ static Napi::Value PressKey(const Napi::CallbackInfo &info) {
       postKey(m.code, true, acc);
     }
   }
-  // The main key, with all modifiers held.
   postKey(code, true, acc);
   usleep(8000);
   postKey(code, false, acc);
-  // Release modifiers in reverse, clearing flags back down to none.
   for (int i = (int)(sizeof(kModKeys) / sizeof(kModKeys[0])) - 1; i >= 0; i--) {
     if (flags & kModKeys[i].mask) {
       acc &= ~kModKeys[i].mask;
@@ -843,8 +728,6 @@ static Napi::Value PressKey(const Napi::CallbackInfo &info) {
   return Napi::Boolean::New(env, true);
 }
 
-// Type arbitrary text via unicode events (layout-independent), one composed
-// character at a time so long strings land reliably.
 static Napi::Value TypeText(const Napi::CallbackInfo &info) {
   Napi::Env env = info.Env();
   if (info.Length() < 1 || !info[0].IsString())
@@ -861,8 +744,6 @@ static Napi::Value TypeText(const Napi::CallbackInfo &info) {
                           CGEventRef down = CGEventCreateKeyboardEvent(NULL, 0, true);
                           CGEventRef up = CGEventCreateKeyboardEvent(NULL, 0, false);
                           if (down) {
-                            // Force NO modifiers — a lingering Cmd/Ctrl would turn a
-                            // plain character into a shortcut (e.g. "t" → Cmd+T).
                             CGEventSetFlags(down, 0);
                             CGEventKeyboardSetUnicodeString(down, len, buf);
                             CGEventPost(kCGHIDEventTap, down);
@@ -879,8 +760,6 @@ static Napi::Value TypeText(const Napi::CallbackInfo &info) {
   return Napi::Boolean::New(env, true);
 }
 
-// ── App activation ───────────────────────────────────────────────────
-
 static Napi::Value ActivateApp(const Napi::CallbackInfo &info) {
   Napi::Env env = info.Env();
   if (info.Length() < 1 || !info[0].IsString())
@@ -892,9 +771,6 @@ static Napi::Value ActivateApp(const Napi::CallbackInfo &info) {
     [a activateWithOptions:NSApplicationActivateAllWindows];
     AXUIElementRef app = AXUIElementCreateApplication(a.processIdentifier);
     if (app) {
-      // Belt and braces for cooperative activation: AXFrontmost + raising the
-      // main window work from any AX-trusted process. Also kick off AX-tree
-      // construction now so it's populated by the next snapshot.
       AXUIElementSetAttributeValue(app, kAXFrontmostAttribute, kCFBooleanTrue);
       CFTypeRef win = NULL;
       if (AXUIElementCopyAttributeValue(app, kAXMainWindowAttribute, &win) == kAXErrorSuccess &&
@@ -907,12 +783,9 @@ static Napi::Value ActivateApp(const Napi::CallbackInfo &info) {
     }
     return Napi::Boolean::New(env, true);
   }
-  // Not running — launch it by name.
   BOOL ok = [NSWorkspace.sharedWorkspace launchApplication:name];
   return Napi::Boolean::New(env, ok);
 }
-
-// ── Permission ───────────────────────────────────────────────────────
 
 static Napi::Value HasAccessibility(const Napi::CallbackInfo &info) {
   return Napi::Boolean::New(info.Env(), AXIsProcessTrusted());

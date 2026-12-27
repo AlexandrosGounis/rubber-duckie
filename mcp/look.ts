@@ -9,7 +9,6 @@ const MAX_CHARS = 4000
 const SHORT = 30
 const WINDOW = 240
 
-// Long prose is cut around the match, not at its start.
 function around(text: string, words: string[]): string {
   if (text.length <= WINDOW) return text
   const at = Math.max(0, ...words.map((w) => text.toLowerCase().indexOf(w)))
@@ -18,7 +17,6 @@ function around(text: string, words: string[]): string {
 }
 
 function linesOf(snap: UISnapshot): Line[] {
-  // Only on-screen elements have ids; the rest are clicked by their text.
   const ids = new Map<string, number>()
   for (const [id, el] of lastState()?.items ?? []) ids.set(`${el.role}|${el.cx}|${el.cy}`, id)
   const items: Item[] = slim(snap).map((el) => ({
@@ -28,7 +26,6 @@ function linesOf(snap: UISnapshot): Line[] {
   return toLines(items, 1000)
 }
 
-// "£56.88" or "In stock" means little alone: say which item it belongs to.
 function inContext(lines: Line[], at: number): string {
   const { text, rank } = lines[at]
   if (rank !== PROSE || text.length >= SHORT) return text
@@ -47,13 +44,11 @@ export function search(snap: UISnapshot, query: string): string[] {
         ? around(inContext(lines, i), wanted)
         : []
     )
-  // The browser's address bar and tab titles would match most searches.
   const onPage = find(page)
   const hits = [...new Set(onPage.length ? onPage : find(all))]
   let used = 0
   const out = hits.filter((h) => (used += h.length) <= MAX_CHARS)
   if (out.length < hits.length) out.push(`(${hits.length - out.length} more matches)`)
-  // Gaps in a numbered list look like missing data and get asked for again.
   else if (out.length > 5) out.push(`(all ${out.length} matches on the whole page)`)
   return out
 }
@@ -61,8 +56,6 @@ export function search(snap: UISnapshot, query: string): string[] {
 const FILLED_MS = 600
 const FILL_MAX_MS = 2500
 
-// Whole document, on screen or not. Keeps trying while a page fills in: on a
-// new page the first match is rarely the last, and coming back costs a reply.
 export async function lookFor(query: string, wait: boolean, filling = false): Promise<string[]> {
   const t0 = Date.now()
   let first = 0

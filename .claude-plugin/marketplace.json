@@ -1,7 +1,7 @@
 {
   "name": "rubber-duckie",
   "description": "Lets Claude use your Mac by reading the screen as text.",
-  "owner": { "name": "Alex Gounis" },
+  "owner": { "name": "Alexandros Gounis" },
   "plugins": [
     {
       "name": "rubber-duckie",

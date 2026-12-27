@@ -3,7 +3,7 @@
   "name": "rubber-duckie",
   "version": "0.2.0",
   "description": "Uses your Mac's real mouse and keyboard, reads the screen as text and circles the answer.",
-  "author": { "name": "Alex Gounis", "url": "https://github.com/AlexandrosGounis" },
+  "author": { "name": "Alexandros Gounis", "url": "https://github.com/AlexandrosGounis" },
   "homepage": "https://github.com/AlexandrosGounis/rubber-duckie",
   "repository": "https://github.com/AlexandrosGounis/rubber-duckie",
   "license": "MIT",

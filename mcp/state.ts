@@ -7,21 +7,15 @@ export interface FeedState {
   snap: UISnapshot
   header: string
   items: Map<number, UIElement>
-  /** Shared by every state of one app, so an id is never handed out twice. */
   pool: { ids: Map<string, number>; next: number }
 }
 
-// Their accessible name falls back to their content, so the name can't be
-// part of their identity: typing would turn every edit into remove + add.
 const TEXT_ENTRY = new Set(['AXTextField', 'AXTextArea', 'AXComboBox', 'AXSearchField'])
 const TABS = new Set(['AXRadioButton', 'AXTab', 'AXMenuBarItem'])
 
 const baseOf = (el: UIElement): string =>
   `${el.role}|${(TEXT_ENTRY.has(el.role ?? '') ? el.placeholder : el.name) ?? ''}`
 
-// Same-named elements ("Close" x3) are told apart by position first, so one
-// appearing doesn't shift the ids of the others; the rest pair up in document
-// order (a scroll moves everything but keeps the order).
 export function buildState(snap: UISnapshot, prev?: FeedState): FeedState {
   const same = prev?.snap.frontmostApp === snap.frontmostApp ? prev : undefined
   const pool = same?.pool ?? { ids: new Map<string, number>(), next: 1 }
@@ -47,8 +41,6 @@ export function buildState(snap: UISnapshot, prev?: FeedState): FeedState {
       const base = baseOf(el)
       const n = seen.get(base) ?? 0
       seen.set(base, n + 1)
-      // Not on screen last time: reuse the id it had earlier in the session,
-      // so a menu that reopens keeps its ids.
       const old =
         before.get(base)?.find(([o]) => !taken.has(o))?.[0] ?? pool.ids.get(`${base}#${n}`)
       id = claim(old != null && !taken.has(old) ? old : pool.next++)
@@ -74,19 +66,18 @@ function ranges(ids: number[]): string {
 
 const pageOf = (s: UISnapshot): string => (s.url ?? '').replace(/[?#].*$/, '')
 
-// Moving is not a change: the model never sees positions, and every state
-// refreshes them. A new page or a mostly new screen is sent as an outline.
-export function renderFeed(
-  state: FeedState,
-  prev?: FeedState
-): { text: string; kind: 'full' | 'diff' | 'same' } {
-  const full = { text: outline(state.snap, itemsOf(state)), kind: 'full' as const }
+export interface Feed {
+  text: string
+  kind: 'full' | 'diff' | 'same'
+}
+
+export function renderFeed(state: FeedState, prev?: FeedState): Feed {
+  const full: Feed = { text: outline(state.snap, itemsOf(state)), kind: 'full' }
   if (prev?.snap.frontmostApp !== state.snap.frontmostApp) return full
   if (pageOf(prev.snap) !== pageOf(state.snap)) return full
   const all = itemsOf(state).filter(({ el }) => !isChrome(el, state.snap))
   const news = itemsOf(state).filter(({ id, el }) => {
     const old = prev.items.get(id)
-    // A bubble or permission prompt in the browser's own UI matters once.
     if (isChrome(el, state.snap))
       return !old && !TABS.has(el.role ?? '') && !/^close\b/i.test(el.name ?? '')
     return !old || label(old) !== label(el)

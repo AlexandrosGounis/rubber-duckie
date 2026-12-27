@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "description": "Rubber Duckie 🐤 lets Claude and Codex use your Mac by reading the screen as text",
-  "author": "Alex",
+  "author": "Alexandros Gounis",
   "license": "MIT",
   "repository": "github:AlexandrosGounis/rubber-duckie",
   "scripts": {

@@ -1,34 +1,25 @@
 // Pixel fallback for when the text feed isn't enough. Shells out to the
 // system tools, so the terminal that launched us needs Screen Recording.
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { execFile } from 'child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { promisify } from 'util'
 import { lastSnapshot, logCall } from './feed'
-import { mac } from './native'
-import { text, type ToolResult } from './run'
+import { mac, type Rect } from './native'
+import { text } from './run'
 
 const run = promisify(execFile)
 
-interface Region {
-  x: number
-  y: number
-  w: number
-  h: number
-}
-
-// An image costs one token per 28x28 pixels whatever is in it. The whole
-// screen is for orientation (about 860 tokens); a region gets more detail.
 const MAX_EDGE = 1092
 
-async function capture(region: Region): Promise<{ data: string; note: string }> {
+async function capture(region: Rect): Promise<{ data: string; note: string }> {
   const dir = mkdtempSync(join(tmpdir(), 'duckie-shot-'))
   const file = join(dir, 'shot.jpg')
   try {
     const r = `${region.x},${region.y},${region.w},${region.h}`
     await run('/usr/sbin/screencapture', ['-x', '-t', 'jpg', '-R', r, file])
-    // Retina captures are 2x; resample so image pixels map onto screen points.
     const k = Math.max(1, Math.max(region.w, region.h) / MAX_EDGE)
     const width = Math.round(region.w / k)
     await run('/usr/bin/sips', ['--resampleWidth', String(width), file])
@@ -44,7 +35,7 @@ async function capture(region: Region): Promise<{ data: string; note: string }> 
   }
 }
 
-export async function takeScreenshot(spec = ''): Promise<ToolResult> {
+export async function takeScreenshot(spec = ''): Promise<CallToolResult> {
   const t0 = Date.now()
   const { width, height } = (lastSnapshot() ?? mac.capture(10)).screen
   const [x, y, w, h] = spec.split(',').map((n) => Math.round(Number(n)))

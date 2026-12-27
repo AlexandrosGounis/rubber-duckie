@@ -1,16 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const chrome = vi.hoisted(() => ({
-  tabs: [] as string[],
-  at: 0,
-  keys: [] as string[],
-  app: 'Google Chrome',
-  opened: [] as string[]
-}))
+interface Chrome {
+  tabs: string[]
+  at: number
+  keys: string[]
+  app: string
+  opened: string[]
+}
+
+const chrome = vi.hoisted(
+  (): Chrome => ({ tabs: [], at: 0, keys: [], app: 'Google Chrome', opened: [] })
+)
 vi.mock('child_process', () => ({
   execFile: (_: string, args: string[]) => {
     chrome.opened = args
-    chrome.at = chrome.tabs.push(args.at(-1)!) - 1
+    chrome.at = chrome.tabs.push(args.at(-1) ?? '') - 1
   }
 }))
 vi.mock('../mcp/native', () => ({

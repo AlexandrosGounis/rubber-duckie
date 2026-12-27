@@ -36696,6 +36696,7 @@ var StdioServerTransport = class {
 };
 
 // mcp/native.ts
+var import_module = require("module");
 var import_path = require("path");
 var FULL_TEXT = 1500;
 var ADDON_PATH = process.env.DUCKIE_MAC_INPUT || (0, import_path.join)(__dirname, "../../native/build/Release/mac_input.node");
@@ -36703,8 +36704,9 @@ var addon = null;
 function load() {
   if (addon) return addon;
   if (process.platform !== "darwin") throw new Error("mac_input only runs on macOS");
-  addon = require(ADDON_PATH);
-  return addon;
+  const loaded = (0, import_module.createRequire)(__filename)(ADDON_PATH);
+  addon = loaded;
+  return loaded;
 }
 function parse3(json2) {
   const snap = JSON.parse(json2);
@@ -36721,11 +36723,8 @@ function parse3(json2) {
 }
 var mac3 = {
   hasAccessibility: () => load().hasAccessibility(),
-  /** maxText lifts the per-label character caps (names are cut at 100 by default). */
   capture: (maxElements = 400, maxDepth = 24, maxText = 0) => parse3(load().captureUI(maxElements, maxDepth, maxText)),
-  /** The front app's whole document, including what is scrolled out of view. */
   captureAll: () => parse3(load().captureUI(6e3, 48, FULL_TEXT, true)),
-  /** Scrolls to an element that captureAll reported. */
   scrollTo: (el) => load().scrollToElement(el.role ?? "", el.name ?? "", el.cx, el.cy, FULL_TEXT),
   captureApp: (name, maxElements = 400, maxDepth = 24) => parse3(load().captureApp(name, maxElements, maxDepth)),
   frontmostApp: () => load().frontmostApp(),
@@ -37084,6 +37083,7 @@ function logCall(entry) {
   try {
     (0, import_fs.appendFileSync)(path, JSON.stringify({ t: Date.now(), ...entry }) + "\n");
   } catch {
+    return;
   }
 }
 
@@ -37183,7 +37183,8 @@ async function drag(from, to, holdMs) {
   expected = { x: to.x, y: to.y };
 }
 async function perform(a) {
-  const p = pointOf(a.x, a.y);
+  const requested = a.action;
+  const p = "x" in a ? pointOf(a.x, a.y) : null;
   const at = p ? ` (${p.x},${p.y})` : "";
   switch (a.action) {
     case "move_mouse": {
@@ -37244,7 +37245,7 @@ async function perform(a) {
       return { ok: true, result: `waited ${ms}ms`, dirty: false, settleMs: 0 };
     }
     default:
-      return fail(`unknown action "${String(a.action)}"`);
+      return fail(`unknown action "${requested}"`);
   }
 }
 
@@ -37317,13 +37318,13 @@ var import_path2 = require("path");
 var HELPER = process.env.DUCKIE_POINTER || (0, import_path2.join)(__dirname, "../../native/build/Release/pointer_overlay");
 var child = null;
 var visible = false;
-function send(msg) {
+function send(command) {
   if (!child || child.exitCode != null || !child.stdin?.writable) {
     child = (0, import_child_process2.spawn)(HELPER, [], { stdio: ["pipe", "ignore", "ignore"] });
     child.on("error", () => child = null);
     child.stdin?.on("error", () => child = null);
   }
-  return child.stdin?.write(JSON.stringify(msg) + "\n") ?? false;
+  return child.stdin?.write(JSON.stringify(command) + "\n") ?? false;
 }
 function showPointer(rect, text2, ms, shape = "arrow") {
   visible = true;
@@ -37346,7 +37347,7 @@ var CAPTION_MS = 12e4;
 var MAX_MS = 6e5;
 var fits = (s, max) => s.length <= max ? s : `${s.slice(0, max).replace(/\s+\S*$/, "")}\u2026`;
 function showMessage(rect, text2 = "", shape) {
-  const [, seconds, words] = /^(?:(\d+)s\b\s*)?([\s\S]*)$/.exec(text2);
+  const [, seconds, words] = /^(?:(\d+)s\b\s*)?([\s\S]*)$/.exec(text2) ?? ["", "", text2];
   if (!rect && !words) {
     hidePointer();
     return null;
@@ -37371,31 +37372,31 @@ drag 12 > 15
 say Comparing dates (caption for the user)
 circle 12 Cheapest: \u20AC51 (red ring and label on an id or "quoted text", to show an answer; or: point 12 Type your password)
 A target is an id, visible text, or x,y. Apps, pages and targets are waited for and scrolled to, so never add waits; chain the whole task without looking first and prefer shortcuts.`;
-var CLICKS = {
-  click: { action: "click" },
-  rclick: { action: "click", button: "right" },
-  dclick: { action: "click", count: 2 },
-  hover: { action: "move_mouse" }
-};
+var CLICKS = /* @__PURE__ */ new Map([
+  ["click", (at) => ({ action: "click", at })],
+  ["rclick", (at) => ({ action: "click", button: "right", at })],
+  ["dclick", (at) => ({ action: "click", count: 2, at })],
+  ["hover", (at) => ({ action: "move_mouse", at })]
+]);
 var DIRECTIONS = ["up", "down", "left", "right"];
+var MODIFIERS = /* @__PURE__ */ new Map([
+  ["command", "cmd"],
+  ["option", "alt"],
+  ["opt", "alt"],
+  ["control", "ctrl"]
+]);
 var unquote = (s) => s.trim().replace(/^(["'])(.*)\1$/, "$2");
 function keyStep(combo) {
   const parts = combo.endsWith("+") ? [...combo.slice(0, -1).split("+"), "+"] : combo.split("+");
   const [key, ...mods] = parts.filter(Boolean).reverse();
-  const names = {
-    command: "cmd",
-    option: "alt",
-    opt: "alt",
-    control: "ctrl"
-  };
   return {
     action: "press_key",
     key: key.length === 1 || /^enter$/i.test(key) ? key.toLowerCase().replace("enter", "return") : key,
-    modifiers: mods.reverse().map((m) => names[m.toLowerCase()] ?? m.toLowerCase())
+    modifiers: mods.reverse().map((m) => MODIFIERS.get(m.toLowerCase()) ?? m.toLowerCase())
   };
 }
 function parseLine(line) {
-  const verb = /^\S+/.exec(line)[0].toLowerCase();
+  const verb = line.split(/\s/, 1)[0].toLowerCase();
   const raw = line.slice(verb.length + 1);
   const rest = raw.trim();
   if (verb === "type") return raw ? [{ action: "type_text", text: raw }] : null;
@@ -37403,13 +37404,14 @@ function parseLine(line) {
     return /^\d*(ms)?$/.test(rest) ? [{ action: "wait", ms: parseInt(rest) || 1e3 }] : null;
   if (verb === "say") return [{ action: "say", text: rest }];
   if (!rest) return null;
-  if (CLICKS[verb]) return [{ ...CLICKS[verb], at: unquote(rest) }];
+  const click = CLICKS.get(verb);
+  if (click) return [click(unquote(rest))];
   if (verb === "open") return [{ action: "activate_app", name: unquote(rest) }];
   if (verb === "key")
     return rest.split(/\s+/).map((k, i) => ({ ...keyStep(k), ...i && { chained: true } }));
   if (verb === "hold") {
     const m = /^(.*?)(?:\s+(\d+)ms)?$/.exec(rest);
-    return [{ action: "drag", at: unquote(m[1]), hold_ms: m[2] ? Number(m[2]) : void 0 }];
+    return m && [{ action: "drag", at: unquote(m[1]), hold_ms: m[2] ? Number(m[2]) : void 0 }];
   }
   if (verb === "drag") {
     const [from, to, extra] = rest.split(/\s+->?\s+|\s+>\s+/);
@@ -37417,18 +37419,19 @@ function parseLine(line) {
   }
   if (verb === "scroll") {
     const m = /^(\w+)(?:\s+(\d+)(?:px)?)?(?:\s+at\s+(.+))?$/.exec(rest);
-    if (!m || !DIRECTIONS.includes(m[1])) return null;
-    const direction = m[1];
+    const direction = DIRECTIONS.find((d) => d === m?.[1]);
+    if (!m || !direction) return null;
     const amount = m[2] ? Number(m[2]) : void 0;
     return [{ action: "scroll", direction, amount, at: m[3] && unquote(m[3]) }];
   }
   if (verb === "point" || verb === "circle") {
     const m = /^("[^"]+"|\S+)\s*(.*)$/.exec(rest);
-    return [{ action: verb, at: unquote(m[1]), text: m[2] }];
+    return m && [{ action: verb, at: unquote(m[1]), text: m[2] }];
   }
   return null;
 }
-var isMessage = (s) => ["say", "point", "circle"].includes(s.action);
+var isMessage = (s) => s.action === "say" || s.action === "point" || s.action === "circle";
+var targetOf = (s) => "at" in s ? s.at : void 0;
 function parseSteps(script) {
   const steps = [];
   for (const line of script.split("\n").map((l) => l.replace(/^\s+|\r$/g, ""))) {
@@ -37527,7 +37530,8 @@ async function focusIs(app) {
   return sameApp(mac3.capture(10, 2).frontmostApp, app);
 }
 async function settleBefore(s, pending) {
-  if (!pending.dirty || !isDirty2(s) || s.at != null || s.chained) return pending;
+  const chained = s.action === "press_key" && s.chained;
+  if (!pending.dirty || !isDirty2(s) || targetOf(s) != null || chained) return pending;
   const { before, mayNavigate } = pending;
   if (!KEYBOARD.has(s.action)) return { ...pending, before: mac3.capture() };
   const typing = s.action === "type_text";
@@ -37535,20 +37539,23 @@ async function settleBefore(s, pending) {
   return { dirty: true, before: ready };
 }
 async function runStep(s, pending) {
-  const at = s.at == null ? null : await resolve(s.at, pending);
+  const target = targetOf(s);
+  const at = target == null ? null : await resolve(target, pending);
   if (typeof at === "string") return at;
   if (isMessage(s))
     return showMessage(at, s.text, s.action === "circle" ? "circle" : "arrow") ?? { mayNavigate: false };
-  const to = s.to == null ? null : await resolve(s.to, { dirty: false });
+  const end = s.action === "drag" ? s.to : void 0;
+  const to = end == null ? null : await resolve(end, { dirty: false });
   if (typeof to === "string") return to;
   const from = at ? center(at) : {};
   const drop = to ? { to_x: center(to).x, to_y: center(to).y } : {};
-  const r = await perform({ ...s, action: s.action, ...from, ...drop });
+  const r = await perform({ ...s, ...from, ...drop });
   await sleep(r.settleMs);
   if (!r.ok) return r.result;
-  return { mayNavigate: s.key === "return" || s.action === "click" && !!at?.link };
+  const submitted = s.action === "press_key" && s.key === "return";
+  return { mayNavigate: submitted || s.action === "click" && !!at?.link };
 }
-var isDirty2 = (s) => !isMessage(s) && !["wait", "move_mouse"].includes(s.action);
+var isDirty2 = (s) => !isMessage(s) && s.action !== "wait" && s.action !== "move_mouse";
 
 // mcp/runner.ts
 var TERMINAL = /^(iterm2?|terminal|warp|ghostty|kitty|alacritty|wezterm|hyper|tabby)$/i;
@@ -37557,7 +37564,6 @@ var working;
 var Runner = class {
   pending = { dirty: false, before: lastSnapshot() };
   paused = false;
-  /** Null when done, otherwise the reason it was not. */
   async step(s) {
     if (!isMessage(s) && userTookOver()) {
       this.paused = true;
@@ -37580,7 +37586,7 @@ var Runner = class {
     if (s.action === "activate_app") {
       working = url2 ? void 0 : now && now !== front ? now : s.name;
     } else if (s.action === "click") working = mac3.frontmostApp() || working;
-    if (s.at != null) this.pending = { dirty: false, before: lastSnapshot() };
+    if (targetOf(s) != null) this.pending = { dirty: false, before: lastSnapshot() };
     if (isDirty2(s) && !already) this.pending.dirty = true;
     if (done.mayNavigate || url2) this.pending.mayNavigate = true;
     return null;
@@ -37604,7 +37610,7 @@ async function report(pending, look2) {
   const hits = await lookFor(look2, pending.dirty, pending.mayNavigate);
   if (!hits.length) return `no match for "${look2}"
 ${emit(mac3.capture(), true).text}`;
-  const now = headerOf(lastSnapshot());
+  const now = headerOf(lastSnapshot() ?? snap);
   const known = now === toldHeader();
   markTold();
   return (known ? hits : [now, ...hits]).join("\n");

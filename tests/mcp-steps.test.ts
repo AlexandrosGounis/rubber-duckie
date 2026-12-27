@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { parseSteps } from '../mcp/steps'
+import { parseSteps, type Step } from '../mcp/steps'
 
-const one = (line: string): unknown => {
+const one = (line: string): Step | string => {
   const steps = parseSteps(line)
   return typeof steps === 'string' ? steps : steps[0]
 }
