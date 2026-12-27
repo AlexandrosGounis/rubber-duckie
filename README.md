@@ -10,6 +10,8 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-2e7d32?style=flat-square)](LICENSE)
 &nbsp;
+[![Type: MCP server + plugin](https://img.shields.io/badge/Type-MCP%20server%20%2B%20plugin-6f42c1?style=flat-square)](#what-it-is)
+&nbsp;
 [![Platform: macOS](<https://img.shields.io/badge/Platform-macOS%20(Apple%20Silicon)-007bff?style=flat-square>)](#install)
 &nbsp;
 [![Works with: Claude + Codex](https://img.shields.io/badge/Works%20with-Claude%20%2B%20Codex-ba6e52?style=flat-square)](#install)
@@ -20,7 +22,11 @@
 
 ## What it is
 
-Rubber Duckie is a plugin that lets Claude or Codex use your Mac. It opens apps and websites, clicks, types and circles the answer in red on your screen. Move your mouse and it stops.
+Rubber Duckie is an [MCP](https://modelcontextprotocol.io) server that lets Claude, Codex or any other MCP client use your Mac. For Claude and Codex it also comes as a plugin, so installing it takes two commands.
+
+It opens apps and websites, clicks, types and circles the answer in red on your screen. When a step is yours, a duck points its beak at it. Move your mouse and it stops.
+
+The server has three tools: `act` runs a list of steps, `look` reads the screen as text, and `screenshot` is there for when text is not enough.
 
 It does not watch your screen. It reads it through the macOS Accessibility APIs, describes it to the model as text, and after each step sends only what changed.
 
@@ -58,6 +64,16 @@ claude plugin install rubber-duckie@rubber-duckie
 # Codex and the ChatGPT desktop app
 codex plugin marketplace add AlexandrosGounis/rubber-duckie
 codex plugin add rubber-duckie@rubber-duckie
+```
+
+For any other MCP client, clone this repository and add the server to its config:
+
+```json
+{
+  "mcpServers": {
+    "duckie": { "command": "/path/to/rubber-duckie/plugin/server/start.sh" }
+  }
+}
 ```
 
 Then allow the app you run it from in System Settings → Privacy & Security → **Accessibility**, and start a new chat.

@@ -1,11 +1,11 @@
 // duckie pointer: a click-through overlay that circles a screen rectangle in
-// red or points an arrow at it, with an optional label. A separate process because
+// red or points a duck's beak at it, with an optional label. A separate process because
 // AppKit windows need a real NSApplication run loop, which a plain Node
 // process does not have. Driven by JSON lines on stdin. On EOF it stays only
 // for as long as a message is still up.
 //   {"cmd":"show","x":10,"y":20,"w":100,"h":30,"text":"Type here","ms":30000}
 //   {"cmd":"show","shape":"circle","x":10,"y":20,"w":100,"h":30,"text":"Cheapest"}   marks add up
-//   {"cmd":"show","text":"Done. Results are sorted by price.","ms":60000}   caption, no arrow
+//   {"cmd":"show","text":"Done. Results are sorted by price.","ms":60000}   caption, no duck
 //   {"cmd":"hide"}   everything; with "marks":true the caption stays
 //   {"cmd":"cursor","ms":4000}   purple pointer for that long; ms 0 restores the system one
 // x/y/w/h are global display points, top-left origin (the AX/CGEvent space).
@@ -13,7 +13,7 @@
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
 
-static const CGFloat kGap = 5, kDX = 62, kDY = 40, kPadX = 11, kPadY = 6, kBounce = 9;
+static const CGFloat kGap = 5, kDuck = 96, kDX = 88, kDY = 32, kPadX = 11, kPadY = 6, kBounce = 9;
 
 @interface OverlayWindow : NSWindow
 @end
@@ -33,18 +33,17 @@ static const CGFloat kGap = 5, kDX = 62, kDY = 40, kPadX = 11, kPadY = 6, kBounc
 @implementation PointerView
 - (BOOL)isFlipped { return YES; }
 
-- (void)layoutArrow:(NSPoint *)tip tail:(NSPoint *)tail label:(NSRect *)label attrs:(NSDictionary *)attrs {
+- (void)layoutDuck:(NSPoint *)tip tail:(NSPoint *)tail label:(NSRect *)label attrs:(NSDictionary *)attrs {
   NSRect b = self.bounds, t = self.target;
   NSSize ts = self.text.length ? [self.text sizeWithAttributes:attrs] : NSZeroSize;
   CGFloat lw = ts.width ? ceil(ts.width) + 2 * kPadX : 0, lh = ts.width ? ceil(ts.height) + 2 * kPadY : 0;
   CGFloat need = kGap + kDX + lw + 8;
   BOOL left = NSMinX(t) - need >= NSMinX(b) || NSMaxX(t) + need > NSMaxX(b);
-  BOOL top = NSMinY(t) - kGap - kDY - lh / 2 - 4 >= NSMinY(b);
+  BOOL top = NSMinY(t) - kGap - kDuck * 0.6 >= NSMinY(b);
   CGFloat sx = left ? -1 : 1, sy = top ? -1 : 1;
-  *tip = NSMakePoint(left ? NSMinX(t) - kGap : NSMaxX(t) + kGap, top ? NSMinY(t) - kGap : NSMaxY(t) + kGap);
+  *tip = NSMakePoint(left ? MAX(NSMinX(t) - kGap, NSMinX(b) + need) : NSMaxX(t) + kGap, top ? MIN(NSMidY(t), NSMinY(t) + 24) : NSMaxY(t) + kGap);
   *tail = NSMakePoint(tip->x + sx * kDX, tip->y + sy * kDY);
   CGFloat lx = left ? tail->x - lw - 2 : tail->x + 2;
-  lx = MAX(NSMinX(b) + 4, MIN(lx, NSMaxX(b) - lw - 4));
   *label = NSMakeRect(lx, tail->y - lh / 2, lw, lh);
   CGFloat len = hypot(tip->x - tail->x, tip->y - tail->y);
   self.dir = CGVectorMake((tip->x - tail->x) / len, (tip->y - tail->y) / len);
@@ -117,38 +116,23 @@ static const CGFloat kGap = 5, kDX = 62, kDY = 40, kPadX = 11, kPadY = 6, kBounc
     self.target = [m[@"rect"] rectValue];
     self.text = m[@"text"];
     if ([m[@"shape"] isEqual:@"circle"]) [self drawCircle:attrs];
-    else [self drawArrow];
+    else [self drawDuck:attrs];
   }
   if (self.captionText.length) [self drawCaption];
 }
 
-- (void)drawArrow {
-  NSDictionary *attrs = @{
-    NSFontAttributeName : [NSFont systemFontOfSize:15 weight:NSFontWeightSemibold],
-    NSForegroundColorAttributeName : NSColor.whiteColor
-  };
+- (void)drawDuck:(NSDictionary *)attrs {
   NSPoint tip, tail;
   NSRect label;
-  [self layoutArrow:&tip tail:&tail label:&label attrs:attrs];
-  NSColor *red = [NSColor colorWithSRGBRed:0.93 green:0.11 blue:0.14 alpha:1];
-
-  NSBezierPath *arrow = [NSBezierPath bezierPath];
-  [arrow moveToPoint:tail];
-  [arrow lineToPoint:tip];
-  CGFloat a = atan2(tail.y - tip.y, tail.x - tip.x);
-  for (int s = -1; s <= 1; s += 2) {
-    [arrow moveToPoint:tip];
-    [arrow lineToPoint:NSMakePoint(tip.x + 18 * cos(a + s * 0.5), tip.y + 18 * sin(a + s * 0.5))];
-  }
-  arrow.lineCapStyle = NSLineCapStyleRound;
-  arrow.lineJoinStyle = NSLineJoinStyleRound;
-  [NSColor.whiteColor setStroke];
-  arrow.lineWidth = 9;
-  [arrow stroke];
-  [red setStroke];
-  arrow.lineWidth = 5;
-  [arrow stroke];
-
+  [self layoutDuck:&tip tail:&tail label:&label attrs:attrs];
+  NSAffineTransform *t = [NSAffineTransform transform];
+  [t translateXBy:tip.x yBy:tip.y];
+  [t scaleXBy:tail.x < tip.x ? -1 : 1 yBy:1];
+  [t rotateByRadians:atan2(tail.y - tip.y, kDX) + atan2(kDY, kDX)];
+  [NSGraphicsContext saveGraphicsState];
+  [t concat];
+  [@"🐤" drawAtPoint:NSMakePoint(-0.11 * kDuck, -0.8 * kDuck) withAttributes:@{NSFontAttributeName : [NSFont systemFontOfSize:kDuck]}];
+  [NSGraphicsContext restoreGraphicsState];
   if (label.size.width > 0) [self drawPill:label attrs:attrs];
 }
 @end
