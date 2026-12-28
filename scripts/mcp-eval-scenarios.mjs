@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 // Scenarios for scripts/mcp-eval.mjs. Each one returns a task for the model
 // and a verify() that checks the REAL outcome, not just what the model says.
+// One hides its answer in canvas pixels, which only a screenshot can read, and
+// one has a handle that only real mouse-drag events can move.
 import { execFileSync } from 'child_process'
 import { existsSync, writeFileSync } from 'fs'
 import { createRequire } from 'module'
@@ -13,8 +15,6 @@ const mac = require(
 )
 const appState = (name) => JSON.parse(mac.captureApp(name, 400, 24))
 
-// The button and the number exist only as canvas pixels — nothing for the
-// accessibility tree to report, so this one can't pass without a screenshot.
 const canvasPage = (bx, by, code) => `<!doctype html><title>canvas test</title>
 <body style="margin:0;background:#fff"><canvas id="c" width="900" height="500"></canvas><script>
 const g = document.getElementById('c').getContext('2d')
@@ -27,8 +27,6 @@ document.getElementById('c').addEventListener('click', (e) => {
 })
 </script>`
 
-// A handle that only moves under real mouse-drag events, and a code that
-// appears once it is dropped inside the target box.
 const dragPage = (code) => `<!doctype html><title>drag test</title>
 <body style="margin:0;font:20px sans-serif">
 <div id="t" role="group" aria-label="drop zone" style="position:absolute;left:600px;top:200px;width:220px;height:220px;border:3px dashed #888"></div>
@@ -70,8 +68,6 @@ export const scenarios = [
     setup: () => ({
       task: 'In Safari, go to en.wikipedia.org, search for "Rubber duck debugging", open that article, and tell me in one sentence what the technique is according to the article.',
       verify: (answer) => {
-        // A long article can leave the capture without a url (the walk runs
-        // out of budget before the web area), so ask again, then ask Safari.
         let url = ''
         for (let i = 0; i < 3 && !url; i++) {
           if (i) execFileSync('sleep', ['1'])
@@ -82,7 +78,7 @@ export const scenarios = [
             const script = 'tell application "Safari" to get URL of front document'
             url = execFileSync('osascript', ['-e', script], { timeout: 5000 }).toString().trim()
           } catch {
-            // no Automation permission: keep the empty url and fail honestly
+            url = ''
           }
         }
         if (!/Rubber_duck_debugging/i.test(url)) return `Safari is on ${url || 'no page'}`

@@ -23,7 +23,6 @@ if (!existsSync(SERVER)) throw new Error('run `yarn mcp:build` first')
 if (!picked.length)
   throw new Error(`unknown scenario; have: ${scenarios.map((s) => s.id).join(', ')}`)
 
-// realpath: Finder and Safari resolve /var → /private/var.
 const dir = realpathSync(mkdtempSync(join(tmpdir(), 'duckie-eval-')))
 
 function runClaude(id, task) {
@@ -36,7 +35,6 @@ function runClaude(id, task) {
   const args = ['-p', '--model', MODEL, '--mcp-config', config, '--strict-mcp-config']
   args.push('--output-format', 'stream-json', '--verbose', '--append-system-prompt', SYSTEM)
   if (EFFORT) args.push('--effort', EFFORT)
-  // Built-ins off: the model must not shortcut a GUI task through a shell.
   args.push('--allowedTools', 'mcp__duckie', '--tools', '')
   return new Promise((resolve) => {
     const child = spawn('claude', args, { cwd: dir, stdio: ['pipe', 'pipe', 'pipe'] })

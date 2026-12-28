@@ -54,8 +54,7 @@ describe('the installable plugin', () => {
     expect(read('mcp/server.ts')).toContain(`version: '${codex.version}'`)
   })
 
-  // Codex drops the server without a word when the command is an absolute path.
-  it('starts from a path inside the plugin', () => {
+  it('starts from a relative path, because Codex silently drops absolute ones', () => {
     const { duckie } = servers('plugin/mcp.json').mcpServers
     expect(duckie.type).toBe('stdio')
     expect(duckie.command).toMatch(/^\.\//)

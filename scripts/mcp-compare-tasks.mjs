@@ -10,7 +10,6 @@ const chromeUrl = () => mac.captureApp('Google Chrome').url ?? ''
 const WIKI =
   'https://en.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=timestamp&format=json&titles=Rubber_duck_debugging'
 
-// Only ever closes the tab the run just left in front.
 async function closeTab(site) {
   if (!site.test(chromeUrl())) return 'its tab is not in front'
   mac.activateApp('Google Chrome')
@@ -46,7 +45,6 @@ export const tasks = {
         comments: Number(/>(\d+)&nbsp;comments?</.exec(s)?.[1] ?? 0)
       })
       const top = stories.map(read).sort((a, b) => b.comments - a.comments)[0]
-      // Quotes and dashes vary between answers; one long word is enough.
       const words = top.title.match(/[A-Za-z0-9]+/g).sort((a, b) => b.length - a.length)
       return [top.user, words[0]]
     },

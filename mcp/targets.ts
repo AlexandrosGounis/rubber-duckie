@@ -4,7 +4,7 @@ import { mac, type Point, type Rect, type UIElement, type UISnapshot } from './n
 import { captureReady, deadlineFor, stillness, sleep, type Pending } from './settle'
 import { isChrome, isText, slim } from './slim'
 
-export interface Target extends Rect {
+interface Target extends Rect {
   link?: boolean
 }
 

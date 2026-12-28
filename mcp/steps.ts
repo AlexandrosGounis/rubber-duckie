@@ -2,11 +2,11 @@
 // because the model pays most for the tokens it writes.
 import type { Button, Direction } from './actions'
 
-export type MessageStep =
+type MessageStep =
   | { action: 'say'; text: string }
   | { action: 'point' | 'circle'; at: string; text: string }
 
-export type InputStep =
+type InputStep =
   | { action: 'click'; at: string; button?: Button; count?: number }
   | { action: 'move_mouse'; at: string }
   | { action: 'drag'; at: string; to?: string; hold_ms?: number }

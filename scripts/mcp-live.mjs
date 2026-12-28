@@ -13,7 +13,6 @@ const { values, positionals } = parseArgs({
 const t0 = Date.now()
 const at = () => ((Date.now() - t0) / 1000).toFixed(1).padStart(5) + 's '
 const onLine = (line, error) => console.log(at() + line + (error ? `   ! ${error}` : ''))
-// Without a terminal to answer in, a question ends the run.
 const onAsk = process.stdin.isTTY
   ? async (question) => {
       const rl = createInterface({ input: process.stdin, output: process.stdout })

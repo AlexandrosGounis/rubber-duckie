@@ -16,7 +16,6 @@ const { perform, syncMouse, userTookOver } = require('../out/mcp/actions.js')
 const { captureReady, sleep } = require('../out/mcp/settle.js')
 const { mac } = require('../out/mcp/native.js')
 
-// Anthropic's recommended size for web apps; 49 x 28 patches = 1,372 tokens.
 const WIDTH = 1366
 const HEIGHT = 768
 const screen = mac.capture(10).screen

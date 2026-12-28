@@ -66,7 +66,6 @@ function runClaude(arm, task, id) {
   const args = ['-p', '--model', MODEL, '--effort', EFFORT, '--mcp-config', config]
   args.push('--strict-mcp-config', '--output-format', 'stream-json', '--verbose')
   args.push('--append-system-prompt', SYSTEM, '--allowedTools', `mcp__${arm}`, '--tools', '')
-  // A nested claude must not inherit this session's settings.
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^CLAUDE/.test(k)))
   return new Promise((resolve) => {
     const child = spawn('claude', args, { cwd: out, env, stdio: ['pipe', 'pipe', 'pipe'] })
@@ -126,7 +125,6 @@ function measure({ events, log }) {
     images,
     resultChars,
     startContext: contexts[0] ?? 0,
-    // What the task itself added: tool calls, thinking and everything perceived.
     addedContext: contexts.length ? contexts.at(-1) - contexts[0] : 0,
     totalInput: contextOf(result?.usage ?? {}),
     output: result?.usage?.output_tokens ?? 0,
@@ -143,7 +141,6 @@ for (let n = 1; n <= Number(opt.runs); n++) {
   for (const name of opt.tasks.split(',')) {
     const t = tasks[name]
     const arms = opt.arms.split(',').filter((a) => t.arms.includes(a) || EXTRA[a])
-    // Rotate the order so no arm always runs first.
     for (let i = 0; i < arms.length; i++) {
       const arm = arms[(i + n - 1) % arms.length]
       const expected = await t.expected()

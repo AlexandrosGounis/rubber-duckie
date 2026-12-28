@@ -18,7 +18,7 @@ export const isBrowser = (s: UISnapshot): boolean => BROWSERS.test(s.frontmostAp
 export const deadlineFor = (s: UISnapshot): number =>
   isBrowser(s) ? DEADLINE_BROWSER_MS : DEADLINE_MS
 
-export function fpOf(snap: UISnapshot): string {
+function fpOf(snap: UISnapshot): string {
   let h = 0
   for (const e of snap.elements) {
     const k = `${e.role}|${e.name ?? ''}|${e.value ?? ''}|${e.cx}|${e.cy}|${e.focused ? 1 : 0}`

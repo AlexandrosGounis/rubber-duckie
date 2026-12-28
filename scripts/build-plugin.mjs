@@ -1,14 +1,14 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 // Builds plugin/server from mcp/ and native/: yarn plugin:build
 // Everything it writes is committed, so the plugin installs straight from GitHub.
+// Not minified, so people and plugin directories can read it, and without process.env:
+// those settings are only for our own scripts.
 import { build } from 'esbuild'
 import { chmodSync, copyFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
-// Not minified: people and plugin directories should be able to read it.
-// The settings in process.env are for our own scripts, so the plugin reads none.
 export const bundle = (options = {}) =>
   build({
     absWorkingDir: root,

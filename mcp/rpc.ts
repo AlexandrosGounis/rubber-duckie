@@ -13,7 +13,7 @@ interface Param {
   required?: boolean
 }
 
-export interface Tool {
+interface Tool {
   name: string
   description: string
   params: Record<string, Param>
@@ -21,7 +21,7 @@ export interface Tool {
   run: (args: Partial<Record<string, string>>) => Promise<ToolResult>
 }
 
-export interface Server {
+interface Server {
   name: string
   version: string
   instructions: string

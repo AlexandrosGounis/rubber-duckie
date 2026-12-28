@@ -9,7 +9,7 @@ import { isMessage, targetOf, type Step } from './steps'
 
 export const TERMINAL = /^(iterm2?|terminal|warp|ghostty|kitty|alacritty|wezterm|hyper|tabby)$/i
 
-export const ASSISTANT = /^(chatgpt|codex|claude|skydive)$/i
+const ASSISTANT = /^(chatgpt|codex|claude|skydive)$/i
 
 let working: string | undefined
 

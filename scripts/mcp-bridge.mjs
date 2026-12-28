@@ -4,6 +4,7 @@
 //   node scripts/mcp-bridge.mjs serve            # background
 //   node scripts/mcp-bridge.mjs act '{"do":"click 12"}'
 //   node scripts/mcp-bridge.mjs stop
+// Stopping removes the socket first, so a bridge started right after keeps its own.
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { existsSync, rmSync, writeFileSync } from 'fs'
@@ -21,8 +22,6 @@ if (cmd === 'serve') {
   const env = { ...process.env }
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [server], env }))
   if (existsSync(SOCK)) rmSync(SOCK)
-  // Socket first: a new bridge may start the moment "stopped" is printed,
-  // and removing its socket afterwards would orphan it.
   const quit = async () => {
     rmSync(SOCK, { force: true })
     await client.close().catch(() => {})

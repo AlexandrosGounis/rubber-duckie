@@ -8,7 +8,7 @@ export type Direction = 'up' | 'down' | 'left' | 'right'
 
 type At = Partial<Point>
 
-export type Action =
+type Action =
   | (At & { action: 'click'; button?: Button; count?: number })
   | (At & { action: 'move_mouse' })
   | (At & { action: 'drag'; to_x?: number; to_y?: number; hold_ms?: number })
@@ -18,7 +18,7 @@ export type Action =
   | { action: 'activate_app'; name: string }
   | { action: 'wait'; ms?: number }
 
-export interface ActionResult {
+interface ActionResult {
   ok: boolean
   result: string
   dirty: boolean
