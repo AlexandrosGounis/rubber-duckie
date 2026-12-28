@@ -12,5 +12,5 @@ for node in "$DUCKIE_NODE" "$(command -v node)" /opt/homebrew/bin/node /usr/loca
     exec "$node" "$dir/index.cjs"
 done
 
-echo "Rubber Duckie needs Node 18 or later: https://nodejs.org" >&2
+echo "Rubber Duckie needs Node 18 or later. Install it, then try again." >&2
 exit 1
