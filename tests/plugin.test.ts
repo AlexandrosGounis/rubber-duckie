@@ -1,4 +1,4 @@
-import { accessSync, constants, existsSync, readFileSync } from 'fs'
+import { accessSync, constants, existsSync, readFileSync, statSync } from 'fs'
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
 import { bundle } from '../scripts/build-plugin.mjs'
@@ -32,6 +32,14 @@ describe('the installable plugin', () => {
     expect(outputFiles?.[0].text === read('plugin/server/index.cjs'), 'run yarn plugin:build').toBe(
       true
     )
+  })
+
+  it('stays small enough for the Claude directory to read', () => {
+    expect(statSync(join(root, 'plugin/server/index.cjs')).size).toBeLessThan(256 * 1024)
+  })
+
+  it('reads nothing from the environment of whoever installs it', () => {
+    expect(read('plugin/server/index.cjs')).not.toMatch(/process\.env\s*[.[]/)
   })
 
   it('has everything the server needs, ready to run', () => {

@@ -4,7 +4,7 @@
 // first use. When this process ends it goes too, once its last message is gone.
 import { spawn, type ChildProcess } from 'child_process'
 import { join } from 'path'
-import type { Rect } from './native'
+import { BINARIES, type Rect } from './native'
 
 export type Shape = 'arrow' | 'circle'
 
@@ -13,15 +13,12 @@ type Command =
   | { cmd: 'hide'; marks?: boolean }
   | { cmd: 'cursor'; ms: number }
 
-const HELPER =
-  process.env.DUCKIE_POINTER || join(__dirname, '../../native/build/Release/pointer_overlay')
-
 let child: ChildProcess | null = null
 let visible = false
 
 function send(command: Command): boolean {
   if (!child || child.exitCode != null || !child.stdin?.writable) {
-    child = spawn(HELPER, [], { stdio: ['pipe', 'ignore', 'ignore'] })
+    child = spawn(join(BINARIES, 'pointer_overlay'), [], { stdio: ['pipe', 'ignore', 'ignore'] })
     child.on('error', () => (child = null))
     child.stdin?.on('error', () => (child = null))
   }

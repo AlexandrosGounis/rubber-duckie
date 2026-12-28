@@ -1,5 +1,6 @@
 // Loader for the `mac_input` addon. Coordinates are global
 // display points, top-left origin — the space AX reports and CGEvent consumes.
+import { existsSync } from 'fs'
 import { createRequire } from 'module'
 import { join } from 'path'
 
@@ -68,15 +69,15 @@ interface Addon {
 
 const FULL_TEXT = 1500
 
-const ADDON_PATH =
-  process.env.DUCKIE_MAC_INPUT || join(__dirname, '../../native/build/Release/mac_input.node')
+const inPlugin = existsSync(join(__dirname, 'mac_input.node'))
+export const BINARIES = inPlugin ? __dirname : join(__dirname, '../../native/build/Release')
 
 let addon: Addon | null = null
 
 function load(): Addon {
   if (addon) return addon
   if (process.platform !== 'darwin') throw new Error('mac_input only runs on macOS')
-  const loaded: Addon = createRequire(__filename)(ADDON_PATH)
+  const loaded: Addon = createRequire(__filename)(join(BINARIES, 'mac_input.node'))
   addon = loaded
   return loaded
 }
