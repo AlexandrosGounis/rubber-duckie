@@ -24,7 +24,7 @@ Use **yarn**, not npm.
 
 - `mcp/` — the MCP server: step language (`steps.ts`), step runner and its typing guards (`runner.ts`), text feed (`feed.ts`, `format.ts`, `slim.ts`), live mode (`live.ts`, not in the plugin).
 - `native/src/` — `mac_input.mm` (AX capture, CGEvent input, accessibility checks) and `pointer_overlay.m` (click-through helper that draws the duck, circles, captions and cursor). Build output in `native/build/` is gitignored.
-- `plugin/` — what people install. Codex reads `plugin.json` + `mcp.json`, Claude reads `.claude-plugin/plugin.json` + `.mcp.json`; keep the versions equal, also in `mcp/server.ts`. `server/start.sh` finds Node, because apps opened from the Dock get a bare PATH. Marketplaces: `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`.
+- `plugin/` — what people install. Codex reads `plugin.json` + `mcp.json`, Claude reads `.claude-plugin/plugin.json` + `.mcp.json`; keep the versions equal, also in `mcp/server.ts`. Claude starts `node server/index.cjs` directly, because its directory refuses shell launchers. Codex uses `server/start.sh`, which finds Node, because apps opened from the Dock get a bare PATH. Marketplaces: `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`.
 - `scripts/` — `build-plugin.mjs`, plus the live eval, comparison and smoke scripts (`mcp-*.mjs`). All but the smoke test drive the real mouse and keyboard.
 - `bench/` + `PLAN.md` — raw benchmark rows, and the numbers and next steps drawn from them.
 

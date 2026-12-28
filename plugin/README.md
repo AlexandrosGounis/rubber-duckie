@@ -55,8 +55,8 @@ It also works by voice where the app lets voice use plugins.
 ## Troubleshooting
 
 - **"Accessibility permission is missing"**: allow the app that started it, then quit and reopen it.
-- **The tools do not show up**: check `node --version`. To use a specific Node, set `DUCKIE_NODE` to
-  its full path.
+- **The tools do not show up**: check `node --version`; Claude runs the `node` on your PATH. In Codex,
+  set `DUCKIE_NODE` to the full path of a specific Node.
 - Anything else: [open an issue](https://github.com/AlexandrosGounis/rubber-duckie/issues).
 
 `server/` is built from [`mcp/`](../mcp) and [`native/`](../native) with `yarn plugin:build`.

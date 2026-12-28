@@ -14,12 +14,16 @@ interface Manifest {
 interface Servers {
   mcpServers: { duckie: { type: string; command: string } }
 }
+interface ClaudeServers {
+  mcpServers: { duckie: { command: string; args: string[]; env: Record<string, string> } }
+}
 interface Marketplace {
   plugins: { name: string; source: string | { path: string } }[]
 }
 
 const manifest = (path: string): Manifest => JSON.parse(read(path))
 const servers = (path: string): Servers => JSON.parse(read(path))
+const claudeServers = (path: string): ClaudeServers => JSON.parse(read(path))
 const marketplace = (path: string): Marketplace => JSON.parse(read(path))
 
 describe('the installable plugin', () => {
@@ -48,6 +52,13 @@ describe('the installable plugin', () => {
     expect(duckie.type).toBe('stdio')
     expect(duckie.command).toMatch(/^\.\//)
     accessSync(join(root, 'plugin', duckie.command), constants.X_OK)
+  })
+
+  it('starts with node itself in Claude', () => {
+    const { command, args, env } = claudeServers('plugin/.mcp.json').mcpServers.duckie
+    expect(command).toBe('node')
+    for (const path of [...args, ...Object.values(env)])
+      accessSync(path.replace('${CLAUDE_PLUGIN_ROOT}', join(root, 'plugin')))
   })
 
   it('is listed in both marketplaces', () => {
