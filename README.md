@@ -4,7 +4,7 @@
 
 # Rubber Duckie
 
-**A duck that controls your mouse and keyboard to get things done for you.**
+**An MCP server + plugin that controls your mouse and keyboard to get things done for you.**
 
 <br>
 
