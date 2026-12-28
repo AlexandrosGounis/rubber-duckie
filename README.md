@@ -56,6 +56,15 @@ Video is still the better choice for games, animation and apps that expose no te
 
 It needs an Apple Silicon Mac and [Node](https://nodejs.org) 18 or later.
 
+Inside Claude Code, type:
+
+```
+/plugin marketplace add AlexandrosGounis/rubber-duckie
+/plugin install rubber-duckie
+```
+
+Or from a terminal:
+
 ```bash
 # Claude Code
 claude plugin marketplace add AlexandrosGounis/rubber-duckie
@@ -81,6 +90,17 @@ Then allow the app you run it from in System Settings → Privacy & Security →
 Try: _"Find the most-commented story on Hacker News and circle it."_
 
 More examples, permissions and safety notes are in [plugin/README.md](plugin/README.md).
+
+## macOS APIs it uses
+
+| API                                               | What for                                                      |
+| ------------------------------------------------- | ------------------------------------------------------------- |
+| Accessibility (`AXUIElement`)                     | Read the screen as text, scroll to an element, raise windows  |
+| Core Graphics (`CGEvent`)                         | Move the mouse, click, drag, scroll and type                  |
+| AppKit (`NSWorkspace`, `NSRunningApplication`)    | Find, open and switch apps; draw the duck, circles and labels |
+| `screencapture` and `sips`, which come with macOS | Take and shrink a screenshot, only when text is not enough    |
+
+It also makes one undocumented Core Graphics call, `CGSSetConnectionProperty`, to swap the system cursor for the purple one while the AI is moving it.
 
 ## How to build
 
