@@ -1,6 +1,5 @@
 // Pixel fallback for when the text feed isn't enough. Shells out to the
 // system tools, so the terminal that launched us needs Screen Recording.
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { execFile } from 'child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
@@ -8,7 +7,7 @@ import { join } from 'path'
 import { promisify } from 'util'
 import { lastSnapshot, logCall } from './feed'
 import { mac, type Rect } from './native'
-import { text } from './run'
+import { text, type ToolResult } from './rpc'
 
 const run = promisify(execFile)
 
@@ -35,7 +34,7 @@ async function capture(region: Rect): Promise<{ data: string; note: string }> {
   }
 }
 
-export async function takeScreenshot(spec = ''): Promise<CallToolResult> {
+export async function takeScreenshot(spec = ''): Promise<ToolResult> {
   const t0 = Date.now()
   const { width, height } = (lastSnapshot() ?? mac.capture(10)).screen
   const [x, y, w, h] = spec.split(',').map((n) => Math.round(Number(n)))

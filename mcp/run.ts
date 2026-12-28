@@ -1,5 +1,4 @@
 // Executes steps and answers with the next piece of the text feed.
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { mac } from './native'
 import { syncMouse } from './actions'
 import { emit, lastSnapshot, logCall, markTold, remember, toldHeader } from './feed'
@@ -7,16 +6,12 @@ import { fit, headerOf, outline, toLines } from './format'
 import { lookFor } from './look'
 import { aiCursor, hidePointer } from './pointer'
 import { autocorrected, captureReady, settleStats, type Pending } from './settle'
+import { text, type ToolResult } from './rpc'
 import { Runner } from './runner'
 import { slim } from './slim'
 import { itemsOf } from './state'
 import { noteTab } from './tabs'
 import { isMessage, parseSteps } from './steps'
-
-export const text = (t: string, isError = false): CallToolResult => ({
-  content: [{ type: 'text', text: t }],
-  isError
-})
 
 const EVERYTHING = 40_000
 const AI_CURSOR_MS = 2500
@@ -38,7 +33,7 @@ export async function report(pending: Pending, look?: string): Promise<string> {
   return (known ? hits : [now, ...hits]).join('\n')
 }
 
-export async function act(script: string, look?: string): Promise<CallToolResult> {
+export async function act(script: string, look?: string): Promise<ToolResult> {
   const t0 = Date.now()
   if (!mac.hasAccessibility()) return text(NO_AX, true)
   const steps = parseSteps(script)
@@ -76,7 +71,7 @@ export async function act(script: string, look?: string): Promise<CallToolResult
   return text(failed + body, !!failed && !paused)
 }
 
-export async function look(query?: string, app?: string): Promise<CallToolResult> {
+export async function look(query?: string, app?: string): Promise<ToolResult> {
   const t0 = Date.now()
   if (!mac.hasAccessibility()) return text(NO_AX, true)
   let body: string
