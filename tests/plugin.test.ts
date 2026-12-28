@@ -15,7 +15,7 @@ interface Servers {
   mcpServers: { duckie: { type: string; command: string } }
 }
 interface ClaudeServers {
-  mcpServers: { duckie: { command: string; args: string[]; env: Record<string, string> } }
+  mcpServers: { duckie: { command: string; args: string[] } }
 }
 interface Marketplace {
   plugins: { name: string; source: string | { path: string } }[]
@@ -55,10 +55,9 @@ describe('the installable plugin', () => {
   })
 
   it('starts with node itself in Claude', () => {
-    const { command, args, env } = claudeServers('plugin/.mcp.json').mcpServers.duckie
+    const { command, args } = claudeServers('plugin/.mcp.json').mcpServers.duckie
     expect(command).toBe('node')
-    for (const path of [...args, ...Object.values(env)])
-      accessSync(path.replace('${CLAUDE_PLUGIN_ROOT}', join(root, 'plugin')))
+    accessSync(args[0].replace('${CLAUDE_PLUGIN_ROOT}', join(root, 'plugin')))
   })
 
   it('is listed in both marketplaces', () => {

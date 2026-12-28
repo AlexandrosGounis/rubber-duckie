@@ -7,6 +7,10 @@ import { fileURLToPath } from 'url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
+// The binaries sit beside the bundle, not in native/build.
+const js = `process.env.DUCKIE_MAC_INPUT ||= __dirname + '/mac_input.node'
+process.env.DUCKIE_POINTER ||= __dirname + '/pointer_overlay'`
+
 // Not minified: people and plugin directories should be able to read it.
 export const bundle = (options = {}) =>
   build({
@@ -17,6 +21,7 @@ export const bundle = (options = {}) =>
     platform: 'node',
     target: 'node18',
     format: 'cjs',
+    banner: { js },
     legalComments: 'inline',
     logLevel: 'warning',
     ...options

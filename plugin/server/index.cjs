@@ -1,3 +1,5 @@
+process.env.DUCKIE_MAC_INPUT ||= __dirname + '/mac_input.node'
+process.env.DUCKIE_POINTER ||= __dirname + '/pointer_overlay'
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;

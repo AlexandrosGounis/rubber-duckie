@@ -2,7 +2,6 @@
 # Apps opened from the Dock get a bare PATH, so look for Node where the usual
 # installers put it.
 dir=$(cd "$(dirname "$0")" && pwd)
-export DUCKIE_MAC_INPUT="$dir/mac_input.node" DUCKIE_POINTER="$dir/pointer_overlay"
 
 for node in "$DUCKIE_NODE" "$(command -v node)" /opt/homebrew/bin/node /usr/local/bin/node \
   "$HOME/.volta/bin/node" "$HOME/.local/share/mise/shims/node" "$HOME/.asdf/shims/node" \
