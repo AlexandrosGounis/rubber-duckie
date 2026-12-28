@@ -38,6 +38,10 @@ describe('the installable plugin', () => {
     expect(statSync(join(root, 'plugin/server/index.cjs')).size).toBeLessThan(256 * 1024)
   })
 
+  it('reads nothing from the environment of whoever installs it', () => {
+    expect(read('plugin/server/index.cjs')).not.toMatch(/process\.env\s*[.[]/)
+  })
+
   it('has everything the server needs, ready to run', () => {
     for (const file of ['start.sh', 'pointer_overlay', 'mac_input.node'])
       accessSync(join(root, 'plugin/server', file), constants.X_OK)

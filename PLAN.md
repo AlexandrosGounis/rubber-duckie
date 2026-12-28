@@ -70,7 +70,7 @@ window"` line; dialogs and popovers are still walked.
 - Purple pointer while the agent acts: the helper hides the system cursor and draws its own,
   reverting 2.5s after the last action or at once when the user takes the mouse. Writing the
   system pointer-colour setting was tried first; macOS does not apply it live. `DUCKIE_CURSOR=0`
-  turns it off.
+  turns it off in the development build; the plugin reads no environment settings.
 - Focus guard: keystrokes are refused when the app in front is not the one the model last saw or
   activated (a batch once kept typing after Finder took focus).
 - Speed: per-call log now splits act / settle / capture time. The front app comes from

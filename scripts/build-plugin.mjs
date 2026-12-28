@@ -7,11 +7,8 @@ import { fileURLToPath } from 'url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
-// The binaries sit beside the bundle, not in native/build.
-const js = `process.env.DUCKIE_MAC_INPUT ||= __dirname + '/mac_input.node'
-process.env.DUCKIE_POINTER ||= __dirname + '/pointer_overlay'`
-
 // Not minified: people and plugin directories should be able to read it.
+// The settings in process.env are for our own scripts, so the plugin reads none.
 export const bundle = (options = {}) =>
   build({
     absWorkingDir: root,
@@ -21,7 +18,7 @@ export const bundle = (options = {}) =>
     platform: 'node',
     target: 'node18',
     format: 'cjs',
-    banner: { js },
+    define: { 'process.env': '{}' },
     legalComments: 'inline',
     logLevel: 'warning',
     ...options

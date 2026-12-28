@@ -1,5 +1,5 @@
-process.env.DUCKIE_MAC_INPUT ||= __dirname + '/mac_input.node'
-process.env.DUCKIE_POINTER ||= __dirname + '/pointer_overlay'
+// <define:process.env>
+var define_process_env_default = {};
 
 // mcp/rpc.ts
 var VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
@@ -80,15 +80,17 @@ function serve(server) {
 }
 
 // mcp/native.ts
+var import_fs = require("fs");
 var import_module = require("module");
 var import_path = require("path");
 var FULL_TEXT = 1500;
-var ADDON_PATH = process.env.DUCKIE_MAC_INPUT || (0, import_path.join)(__dirname, "../../native/build/Release/mac_input.node");
+var inPlugin = (0, import_fs.existsSync)((0, import_path.join)(__dirname, "mac_input.node"));
+var BINARIES = inPlugin ? __dirname : (0, import_path.join)(__dirname, "../../native/build/Release");
 var addon = null;
 function load() {
   if (addon) return addon;
   if (process.platform !== "darwin") throw new Error("mac_input only runs on macOS");
-  const loaded = (0, import_module.createRequire)(__filename)(ADDON_PATH);
+  const loaded = (0, import_module.createRequire)(__filename)((0, import_path.join)(BINARIES, "mac_input.node"));
   addon = loaded;
   return loaded;
 }
@@ -125,7 +127,7 @@ var mac = {
 };
 
 // mcp/feed.ts
-var import_fs = require("fs");
+var import_fs2 = require("fs");
 
 // mcp/settle.ts
 var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -462,10 +464,10 @@ var elementById = (id) => last?.items.get(id);
 var lastState = () => last;
 var lastSnapshot = () => last?.snap;
 function logCall(entry) {
-  const path = process.env.DUCKIE_MCP_LOG;
+  const path = define_process_env_default.DUCKIE_MCP_LOG;
   if (!path) return;
   try {
-    (0, import_fs.appendFileSync)(path, JSON.stringify({ t: Date.now(), ...entry }) + "\n");
+    (0, import_fs2.appendFileSync)(path, JSON.stringify({ t: Date.now(), ...entry }) + "\n");
   } catch {
     return;
   }
@@ -699,12 +701,11 @@ async function lookFor(query, wait, filling = false) {
 // mcp/pointer.ts
 var import_child_process2 = require("child_process");
 var import_path2 = require("path");
-var HELPER = process.env.DUCKIE_POINTER || (0, import_path2.join)(__dirname, "../../native/build/Release/pointer_overlay");
 var child = null;
 var visible = false;
 function send(command) {
   if (!child || child.exitCode != null || !child.stdin?.writable) {
-    child = (0, import_child_process2.spawn)(HELPER, [], { stdio: ["pipe", "ignore", "ignore"] });
+    child = (0, import_child_process2.spawn)((0, import_path2.join)(BINARIES, "pointer_overlay"), [], { stdio: ["pipe", "ignore", "ignore"] });
     child.on("error", () => child = null);
     child.stdin?.on("error", () => child = null);
   }
@@ -716,7 +717,7 @@ function showPointer(rect, text2, ms, shape = "arrow") {
   return send({ cmd: "show", ...rect, shape, text: text2, ms });
 }
 function aiCursor(ms) {
-  if (process.env.DUCKIE_CURSOR === "0") return;
+  if (define_process_env_default.DUCKIE_CURSOR === "0") return;
   send({ cmd: "cursor", ms });
 }
 function hidePointer() {
@@ -1060,14 +1061,14 @@ async function look(query, app) {
 
 // mcp/screenshot.ts
 var import_child_process3 = require("child_process");
-var import_fs2 = require("fs");
+var import_fs3 = require("fs");
 var import_os = require("os");
 var import_path3 = require("path");
 var import_util = require("util");
 var run = (0, import_util.promisify)(import_child_process3.execFile);
 var MAX_EDGE = 1092;
 async function capture(region) {
-  const dir = (0, import_fs2.mkdtempSync)((0, import_path3.join)((0, import_os.tmpdir)(), "duckie-shot-"));
+  const dir = (0, import_fs3.mkdtempSync)((0, import_path3.join)((0, import_os.tmpdir)(), "duckie-shot-"));
   const file = (0, import_path3.join)(dir, "shot.jpg");
   try {
     const r = `${region.x},${region.y},${region.w},${region.h}`;
@@ -1075,12 +1076,12 @@ async function capture(region) {
     const k = Math.max(1, Math.max(region.w, region.h) / MAX_EDGE);
     const width = Math.round(region.w / k);
     await run("/usr/bin/sips", ["--resampleWidth", String(width), file]);
-    const data = (0, import_fs2.readFileSync)(file).toString("base64");
+    const data = (0, import_fs3.readFileSync)(file).toString("base64");
     const scale = Math.round(k * 100) / 100;
     const map = scale === 1 && !region.x && !region.y ? "pixels = screen points" : `screen point = ${region.x}+${scale}*px, ${region.y}+${scale}*py`;
     return { data, note: map };
   } finally {
-    (0, import_fs2.rmSync)(dir, { recursive: true, force: true });
+    (0, import_fs3.rmSync)(dir, { recursive: true, force: true });
   }
 }
 async function takeScreenshot(spec = "") {
