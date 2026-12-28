@@ -1,6 +1,3 @@
-// MCP over stdio, by hand: the few messages a server with text-only parameters
-// needs. The SDK and zod would make the plugin 30 times bigger, too big for
-// Claude's directory to read.
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }
 
 export interface ToolResult {

@@ -1,7 +1,3 @@
-// On-screen guidance drawn by the native `pointer_overlay` helper: a red
-// circle or a pointing duck with a label on an element, a caption with no target, and a
-// purple pointer while the agent is the one moving the mouse. The helper is spawned on
-// first use. When this process ends it goes too, once its last message is gone.
 import { spawn, type ChildProcess } from 'child_process'
 import { join } from 'path'
 import { BINARIES, type Rect } from './native'

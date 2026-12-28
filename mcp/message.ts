@@ -1,5 +1,3 @@
-// Guidance for the person at the screen, not an action: nothing is clicked
-// and no state is captured, so it costs one pipe write.
 import type { Rect } from './native'
 import { hidePointer, showPointer, type Shape } from './pointer'
 

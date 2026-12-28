@@ -1,5 +1,3 @@
-// The feed's memory: the current state, which ids are resolved from, and the
-// one the model was last told about, which updates are diffed against.
 import { appendFileSync } from 'fs'
 import type { UIElement, UISnapshot } from './native'
 import { buildState, renderFeed, type Feed, type FeedState } from './state'

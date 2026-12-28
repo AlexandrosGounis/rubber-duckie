@@ -1,5 +1,3 @@
-// Loader for the `mac_input` addon. Coordinates are global
-// display points, top-left origin — the space AX reports and CGEvent consumes.
 import { existsSync } from 'fs'
 import { createRequire } from 'module'
 import { join } from 'path'

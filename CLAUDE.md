@@ -32,5 +32,5 @@ Use **yarn**, not npm.
 
 - Prettier: single quotes, no semicolons, 100 char width, no trailing commas. 2-space indent, LF.
 - Keep files small (~120 lines) and split by responsibility.
-- Comments: one short header at the top of a file, nothing below it.
+- Comments: none in `mcp/`; what each file is for is in `docs/mcp.md`, so update it when that changes. Elsewhere, one short header at the top of a file, nothing below it.
 - Types: no `any`, casts or `!`. Model variants as unions (`Step`, `Action`) and annotate parsed JSON.

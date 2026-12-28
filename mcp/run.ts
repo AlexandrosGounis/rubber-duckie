@@ -1,4 +1,3 @@
-// Executes steps and answers with the next piece of the text feed.
 import { mac } from './native'
 import { syncMouse } from './actions'
 import { emit, lastSnapshot, logCall, markTold, remember, toldHeader } from './feed'

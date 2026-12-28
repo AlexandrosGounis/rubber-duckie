@@ -1,5 +1,3 @@
-// Runs steps one at a time, so they can come from a finished script or from a
-// model that is still writing.
 import { userTookOver } from './actions'
 import { focusIs, isDirty, runStep, settleBefore } from './execute'
 import { lastSnapshot } from './feed'

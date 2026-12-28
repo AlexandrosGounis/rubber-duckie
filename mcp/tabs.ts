@@ -1,5 +1,3 @@
-// Opens urls, and finds the way back to the ones already open. Browsers show
-// only titles on their tabs, so the position is remembered and then checked.
 import { execFile } from 'child_process'
 import { mac, type UISnapshot } from './native'
 import { isBrowser, sleep } from './settle'

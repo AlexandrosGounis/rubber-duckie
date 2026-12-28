@@ -1,5 +1,3 @@
-// Pixel fallback for when the text feed isn't enough. Shells out to the
-// system tools, so the terminal that launched us needs Screen Recording.
 import { execFile } from 'child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'fs'
 import { tmpdir } from 'os'

@@ -1,4 +1,3 @@
-// Element ids that survive across snapshots, and the diff between two states.
 import { fit, headerOf, label, outline, toLines, type Item } from './format'
 import { isChrome, isText, slim } from './slim'
 import type { UIElement, UISnapshot } from './native'

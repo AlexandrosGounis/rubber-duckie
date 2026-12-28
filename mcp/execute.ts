@@ -1,4 +1,3 @@
-// Runs one step: finds its target, checks the right app is in front, acts.
 import { perform } from './actions'
 import { showMessage } from './message'
 import { mac } from './native'

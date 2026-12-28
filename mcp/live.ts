@@ -1,5 +1,3 @@
-// Live mode: the model keeps writing steps and each runs as soon as its line
-// is complete. What changed on screen is sent back without being asked for.
 import { syncMouse } from './actions'
 import { isDirty } from './execute'
 import { emit, lastSnapshot, lastState, logCall } from './feed'

@@ -1,4 +1,3 @@
-// Pure rendering: elements → the shortest lines the model can still act on.
 import { isChrome, isText, sameRow } from './slim'
 import type { UIElement, UISnapshot } from './native'
 

@@ -1,4 +1,3 @@
-// Turns a step's target (id, visible text or "x,y") into an element or point.
 import { elementById, remember } from './feed'
 import { mac, type Point, type Rect, type UIElement, type UISnapshot } from './native'
 import { captureReady, deadlineFor, stillness, sleep, type Pending } from './settle'

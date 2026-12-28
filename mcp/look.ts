@@ -1,4 +1,3 @@
-// Answers a question about the screen without sending the screen.
 import { lastState, remember } from './feed'
 import { PROSE, toLines, type Item, type Line } from './format'
 import { mac, type UISnapshot } from './native'

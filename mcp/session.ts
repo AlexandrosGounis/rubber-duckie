@@ -1,5 +1,3 @@
-// One warm `claude` process per task. It answers in plain lines, handed over
-// the moment each is complete instead of when the whole reply is.
 import { spawn, type ChildProcessByStdio } from 'child_process'
 import { existsSync } from 'fs'
 import { homedir, tmpdir } from 'os'

@@ -1,4 +1,3 @@
-// Decides what in an AX snapshot is worth a token.
 import type { UIElement, UISnapshot } from './native'
 import { isBrowser } from './settle'
 

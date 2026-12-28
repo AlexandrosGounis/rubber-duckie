@@ -1,5 +1,3 @@
-// The step language: one short line per step instead of a JSON object each,
-// because the model pays most for the tokens it writes.
 import type { Button, Direction } from './actions'
 
 type MessageStep =
